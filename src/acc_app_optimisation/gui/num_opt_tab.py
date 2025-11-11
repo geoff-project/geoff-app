@@ -602,7 +602,7 @@ class NumOptTab(QtWidgets.QWidget):
 
     def _add_render_output(self, problem: coi.Problem) -> None:
         if "matplotlib_figures" in envs.Metadata(problem).render_modes:
-            figures = problem.render(mode="matplotlib_figures")
+            figures = problem.render()
             self._plot_manager.replace_mpl_figures(figures)
         else:
             self._plot_manager.clear_mpl_figures()

@@ -132,6 +132,8 @@ def make_env_by_name(
     kwargs: t.Dict[str, t.Any] = {}
     if metadata.needs_japc:
         kwargs["japc"] = make_japc()
+    if "matplotlib_figures" in metadata.render_modes:
+        kwargs["render_mode"] = "matplotlib_figures"
     if metadata.cancellable:
         kwargs["cancellation_token"] = token
     return t.cast(coi.Problem, spec.make(**kwargs))

@@ -10,11 +10,11 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
 ## Unreleased
 
-### Build changes
+### Bug fixes
+
+- Follow the modern Gymnasium API in calls to `Env.render()`.
 
 ## v0.17.18
-
-### Visible changes
 
 ### Build changes
   Update cern-leir-transfer-line-env to v0.7.0
@@ -24,8 +24,6 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 ### Visible changes
 - Implement Reset button that allows jumping to any iteration
 
-### Build changes
-
 ## v0.17.16
 
 ### Visible changes
@@ -33,25 +31,17 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
   (aligned in x-axis), rather than in tab mode.
 - RL window is minimized by default.
 
-### Build changes
-
 ## v0.17.15
-
-### Visible changes
 
 ### Build changes
 - Bump linac3-beamline-tuning to v1.0.2.
 
 ## v0.17.14
 
-### Visible changes
-
 ### Build changes
 - Bump cern-leir-transfer-line-env to v0.6.2.
 
 ## v0.17.13
-
-### Visible changes
 
 ### Build changes
 - The app now requires Acc-Py 2023.06 or Python 3.11.
