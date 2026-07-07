@@ -112,7 +112,7 @@ def read_path_config_file(path: os.PathLike) -> t.List[str]:
     Relative paths stay relative when returned.
     """
     # pylint: disable = unspecified-encoding
-    with open(os.fspath(path), "r") as file:
+    with Path(path).open("r") as file:
         non_empty_lines = filter(None, map(str.strip, file))
         return [
             line

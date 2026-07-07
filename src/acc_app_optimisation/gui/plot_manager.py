@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
-"""Provide the `PlotManager` class"""
+"""Provide the `PlotManager` class."""
 
 import logging
 import typing as t
@@ -25,12 +25,17 @@ from .popout_mdi_area import PopinWindow, PopoutMdiArea
 LOG = logging.getLogger(__name__)
 
 
+ColorStrName: t.TypeAlias = t.Literal["r", "g", "b", "c", "m", "y", "k", "w"]
+ColorStrRgb: t.TypeAlias = t.Annotated[str, "RGB"]
+ColorStrRgba: t.TypeAlias = t.Annotated[str, "RRGGBB"]
+ColorStrRrggbb: t.TypeAlias = t.Annotated[str, "RGBA"]
+ColorStrRrggbbaa: t.TypeAlias = t.Annotated[str, "RRGGBBAA"]
 ColorSpec = t.Union[
-    str,  # one of: r, g, b, c, m, y, k, w
-    str,  # "RGB"
-    str,  # "RGBA"
-    str,  # "RRGGBB"
-    str,  # "RRGGBBAA"
+    ColorStrName,
+    ColorStrRgb,
+    ColorStrRgba,
+    ColorStrRrggbb,
+    ColorStrRrggbbaa,
     int,  # see `pyqtgraph.intColor()`
     t.Tuple[int, int],  # see `pyqtgraph.intColor()`
     t.Tuple[int, int, int],  # R, G, B; integers 0-255
@@ -258,11 +263,11 @@ class PlotManager:
         parent = figure.parent().parent()
         if isinstance(parent, PopinWindow):
             t.cast(PopoutMdiArea, self._mdi).removePopinWindow(parent)
-            parent.setParent(None)  # type: ignore
+            parent.setParent(None)  # type: ignore[call-overload]
             parent.deleteLater()
         elif isinstance(parent, QtWidgets.QMdiSubWindow):
             self._mdi.removeSubWindow(parent)
-            parent.setParent(None)  # type: ignore
+            parent.setParent(None)  # type: ignore[call-overload]
             parent.deleteLater()
         else:
             raise TypeError("unknown plot parent: " + repr(parent))
@@ -299,7 +304,7 @@ class PlotManager:
         _assert_same_length(xlist, ylist)
         curves_data = np.transpose(ylist)
         curves = self._actors_curves(len(curves_data))
-        for curve, curve_ylist in zip(curves, curves_data):
+        for curve, curve_ylist in zip(curves, curves_data, strict=True):
             curve.setData(xlist, curve_ylist)
 
     def set_constraints_curve_data(
@@ -325,7 +330,7 @@ class PlotManager:
         _assert_same_length(constraints_data, ylist.lower, ylist.upper)
         constraints = self._constraints_curves(len(constraints_data))
         for constraint, values, lower_value, upper_value in zip(
-            constraints, constraints_data, ylist.lower, ylist.upper
+            constraints, constraints_data, ylist.lower, ylist.upper, strict=True
         ):
             constraint.values.setData(xlist, values)
             constraint.lower.setData(xlist, np.ones_like(values) * lower_value)
@@ -359,7 +364,7 @@ class PlotManager:
         self._constraint_names = constraint_names
 
     def _objective_curve(self) -> pyqtgraph.PlotDataItem:
-        """The single curve inside `self._objective_plot.`"""
+        """The single curve inside `self._objective_plot`."""
         curves = self._objective_plot.getPlotItem().items
         if curves:
             [objective_curve] = curves
@@ -369,7 +374,7 @@ class PlotManager:
         return objective_curve
 
     def _actors_curves(self, num: int) -> t.Iterable[pyqtgraph.PlotDataItem]:
-        """The curves inside `self._actor_curves.`
+        """The curves inside `self._actor_curves`.
 
         If there are not exactly `num` curves in the actor plot, all
         curves are destroyed and `num` curves are created and returned.
@@ -389,7 +394,7 @@ class PlotManager:
     def _constraints_curves(
         self, num: int
     ) -> t.Iterable[Bounded[pyqtgraph.PlotDataItem]]:
-        """The curves inside `self._constraints_curves.`
+        """The curves inside `self._constraints_curves`.
 
         If there are not exactly `num` bounded curves in the constraints
         plot, all curves are destroyed and `num` bounded curves are
@@ -407,7 +412,9 @@ class PlotManager:
             self._constraints_plot.clear()
             names = self._constraint_names
             assert len(names) == num, f"{len(names)} == {num}"
-            for name, (color, layer_name) in zip(names, _iter_colored_layers(num)):
+            for name, (color, layer_name) in zip(
+                names, _iter_colored_layers(num), strict=False
+            ):
                 if layer_name:
                     self._constraints_plot.add_layer(
                         layer_name, pen=pyqtgraph.mkPen(color)
@@ -420,7 +427,7 @@ class PlotManager:
         return result
 
     def _reward_curve(self) -> pyqtgraph.PlotDataItem:
-        """The single curve inside `self._reward_plot.`"""
+        """The single curve inside `self._reward_plot`."""
         curves = self._reward_plot.getPlotItem().items
         if curves:
             [reward_curve] = curves
@@ -432,7 +439,7 @@ class PlotManager:
         return reward_curve
 
     def _episode_length_curve(self) -> pyqtgraph.PlotDataItem:
-        """The single curve inside `self._reward_plot.`"""
+        """The single curve inside `self._reward_plot`."""
         curves = self._episode_length_plot.getPlotItem().items
         if curves:
             [episode_length_curve] = curves
@@ -463,14 +470,13 @@ def _make_curve_with_bounds(
     dashed_pen = QtGui.QPen(parsed_color, 0.0, Qt.DashLine)
     # Only add `name` to the values item. We don't want the upper nor
     # the lower bounds to appear in the plot's legend.
-    curves = Bounded(
+    return Bounded(
         values=pyqtgraph.PlotDataItem(
             pen=solid_pen, layer=layer, symbol=symbol, symbolPen=solid_pen, name=name
         ),
         lower=pyqtgraph.PlotDataItem(pen=dashed_pen, layer=layer),
         upper=pyqtgraph.PlotDataItem(pen=dashed_pen, layer=layer),
     )
-    return curves
 
 
 def _iter_colored_layers(count: int) -> t.Iterator[t.Tuple[ColorSpec, t.Optional[str]]]:
@@ -497,7 +503,7 @@ def _iter_colored_layers(count: int) -> t.Iterator[t.Tuple[ColorSpec, t.Optional
 def _assert_same_length(first: np.ndarray, *others: np.ndarray) -> None:
     """Assert that the first dimension of all given arrays has the same length."""
     expected = len(first)
-    assert set(len(other) for other in others) == {expected}, (
+    assert {len(other) for other in others} == {expected}, (
         f"arrays have inequal first dimension: {list(map(len, [first, *others]))}"
     )
 

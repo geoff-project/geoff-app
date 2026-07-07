@@ -175,7 +175,7 @@ class RlExecTab(QtWidgets.QWidget):
             return None
         finally:
             please_wait_dialog.accept()
-            please_wait_dialog.setParent(None)  # type: ignore
+            please_wait_dialog.setParent(None)  # type: ignore[call-overload]
 
     def machine(self) -> coi.Machine:
         return self._machine

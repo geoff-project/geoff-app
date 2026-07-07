@@ -38,6 +38,5 @@ def print_window_type(widget: QWidget, printer: Printer = print) -> None:
     flags = widget.windowFlags()
     print(f"{widget}: 0x{int(flags):x}")
     for name, value in vars(Qt).items():
-        if isinstance(value, Qt.WindowType):
-            if flags & value:  # type: ignore
-                printer(f"    {name}")
+        if isinstance(value, Qt.WindowType) and (flags & value):
+            printer(f"    {name}")

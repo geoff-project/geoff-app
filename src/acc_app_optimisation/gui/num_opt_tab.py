@@ -20,8 +20,8 @@ from .. import envs
 from .. import lsa_utils_hooks as _hooks
 from ..job_control.single_objective import OptJobBuilder
 from ..job_control.single_objective.jobs import (
-    OptJob,
     FunctionOptimizableJob,
+    OptJob,
     SingleOptimizableJob,
 )
 from ..utils.typecheck import (
@@ -110,8 +110,10 @@ class ConfirmationDialog(QtWidgets.QDialog):
 
 
 class ResetChoiceDialog(QtWidgets.QDialog):
-    """Dialog with a Q Spin Box to choose an iteration to reset to and a confirmation button.
-        Pressing yes will change the actors and hooks to the state at chosen iteration.
+    """Dialog to choose an iteration to reset to.
+
+    Pressing *Yes* will change the actors and hooks to the state at
+    chosen iteration.
 
     Args:
         job: The job about to be reset.
@@ -341,7 +343,7 @@ class NumOptTab(QtWidgets.QWidget):
             return None
         finally:
             please_wait_dialog.accept()
-            please_wait_dialog.setParent(None)  # type: ignore
+            please_wait_dialog.setParent(None)  # type: ignore[call-overload]
 
     def machine(self) -> coi.Machine:
         return self._machine
@@ -397,7 +399,8 @@ class NumOptTab(QtWidgets.QWidget):
             LOG.error("not configurable: %s", problem)
             return
         # Assert to guide MyPy.
-        assert isinstance(problem, coi.Problem) and is_any_optimizable(problem)
+        assert isinstance(problem, coi.Problem)
+        assert is_any_optimizable(problem)
         self._lsa_hooks.update_problem_state(
             _hooks.Configuring(), problem=self._opt_job_builder.problem_id
         )
@@ -640,7 +643,7 @@ class NumOptTab(QtWidgets.QWidget):
                 for i, name in enumerate(job.get_constraint_names(), 1)
             )
         headers.append(("objective", job.get_objective_name()))
-        names, descs = zip(*headers)
+        names, descs = zip(*headers, strict=True)
         header = f"# {', '.join(names)}\n# {', '.join(descs)}"
         data_blocks = [
             np.array(job.actions_log),

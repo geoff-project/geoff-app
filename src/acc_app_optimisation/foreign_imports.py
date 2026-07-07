@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 # SPDX-FileCopyrightText: 2020-2023 CERN
 # SPDX-FileCopyrightText: 2023 GSI Helmholtzzentrum für Schwerionenforschung
 # SPDX-FileNotice: All rights not expressly granted are reserved.
@@ -19,6 +17,8 @@ import typing as t
 from enum import Enum
 from pathlib import Path, PurePath
 from types import ModuleType, TracebackType
+
+from typing_extensions import Self
 
 LOG = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ class BackupModules:
         """The current backup of `sys.modules`."""
         return self._modules_stack[-1]
 
-    def __enter__(self) -> "BackupModules":
+    def __enter__(self) -> Self:
         self._modules_stack.append(dict(sys.modules))
         return self
 

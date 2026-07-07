@@ -25,7 +25,7 @@ class FileSelector(QtWidgets.QWidget):
             starts out empty.
         parent: The parent widget, if any.
 
-    Keyword args:
+    Keyword Args:
         directory: The initial directory for the load-file dialog. If
             not passed, this is the user's home directory.
         mimeTypeFilters: A list of MIME types selectable in the

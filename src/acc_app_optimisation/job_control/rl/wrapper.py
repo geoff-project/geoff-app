@@ -151,7 +151,7 @@ class RenderWrapper(gym.Wrapper):
         self, action: np.ndarray
     ) -> t.Tuple[np.ndarray, float, bool, bool, t.Dict[str, t.Any]]:
         if self.cancellation_token.cancellation_requested:
-            raise BenignCancelledError()
+            raise BenignCancelledError
         self.signals.step_started.emit()
         obs, reward, terminated, truncated, info = super().step(action)
         episode_rewards = self.reward_lists[-1]

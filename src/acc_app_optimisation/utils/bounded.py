@@ -18,7 +18,6 @@ T = TypeVar("T")  # pylint: disable=invalid-name
 class Bounded(Generic[T]):
     """A dataclass with a nominal value, upper and lower bounds.
 
-
     Usage:
 
         >>> c: Bounded[str]

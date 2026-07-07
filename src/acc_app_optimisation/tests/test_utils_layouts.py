@@ -17,9 +17,9 @@ from pytestqt.qtbot import QtBot
 # pylint: disable = wrong-import-position
 pytest.importorskip("PyQt5.QtWidgets")
 
-from PyQt5 import QtWidgets  # noqa: E402
+from PyQt5 import QtWidgets
 
-import acc_app_optimisation.utils.layouts as layout_utils  # noqa: E402
+import acc_app_optimisation.utils.layouts as layout_utils
 
 
 @pytest.fixture
@@ -49,10 +49,10 @@ def test_iter_layout(widget: QtWidgets.QWidget) -> None:
         if item.widget():
             assert item.widget().objectName() == "childWidget"
         elif item.layout():
-            assert ["grandChild_1", "grandChild_2", "grandChild_3"] == [
+            assert [
                 item.widget().objectName()
                 for item in layout_utils.iter_layout(item.layout())
-            ]
+            ] == ["grandChild_1", "grandChild_2", "grandChild_3"]
         else:
             assert isinstance(item, QtWidgets.QSpacerItem)
 
@@ -81,10 +81,10 @@ def test_iter_layout_widgets(widget: QtWidgets.QWidget) -> None:
         "grandChild_3",
         "childWidget",
     ]
-    assert ["childWidget"] == [
+    assert [
         w.objectName()
         for w in layout_utils.iter_layout_widgets(widget.layout(), recursive=False)
-    ]
+    ] == ["childWidget"]
 
 
 def test_clear_children(widget: QtWidgets.QWidget) -> None:

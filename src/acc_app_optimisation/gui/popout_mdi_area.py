@@ -20,10 +20,10 @@ class PopoutSubwindow(QtWidgets.QMdiSubWindow):
     def __init__(
         self,
         parent: t.Optional[QtWidgets.QWidget] = None,
-        flags: Qt.WindowFlags = Qt.WindowFlags(),
+        flags: Qt.WindowFlags = Qt.WindowFlags(),  # noqa: B008
         **kwargs: t.Any,
     ) -> None:
-        super().__init__(parent, flags, **kwargs)  # type: ignore
+        super().__init__(parent, flags, **kwargs)
         # Add "Popout" either before "Close" or as the only entry.
         icon = QtGui.QIcon.fromTheme("window-new")
         popout_action = QtWidgets.QAction(icon, "&Pop out", self)
@@ -73,12 +73,9 @@ class PopinWindow(QtWidgets.QWidget):
     def __init__(
         self,
         subwindow: QtWidgets.QMdiSubWindow,
-        flags: Qt.WindowFlags = Qt.WindowFlags(),
+        flags: Qt.WindowFlags = Qt.WindowFlags(),  # noqa: B008
     ) -> None:
-        super().__init__(
-            parent=subwindow.window(),
-            flags=flags | Qt.Tool,  # type: ignore
-        )
+        super().__init__(parent=subwindow.window(), flags=flags | Qt.Tool)
         self.setWindowTitle(subwindow.windowTitle())
         # Emulate behavior of widgets like `QMdiSubWindow` that contain
         # one and only one "inner widget".
@@ -87,7 +84,7 @@ class PopinWindow(QtWidgets.QWidget):
         # Steal the inner widget.
         if subwindow.widget():
             layout.addWidget(subwindow.widget())
-            subwindow.setWidget(None)  # type: ignore
+            subwindow.setWidget(None)  # type: ignore[arg-type]
         # Detach the subwindow from its MDI area, but remember both.
         mdi = subwindow.mdiArea()
         if mdi:
@@ -136,7 +133,7 @@ class PopinWindow(QtWidgets.QWidget):
         while layout.count():
             old_widget = layout.takeAt(0).widget()
             if old_widget:
-                old_widget.setParent(None)  # type: ignore
+                old_widget.setParent(None)  # type: ignore[call-overload]
         # Re-add the given widget if there is one.
         if widget:
             layout.addWidget(widget)
@@ -157,7 +154,7 @@ class PopoutMdiArea(QtWidgets.QMdiArea):
     def addSubWindow(
         self,
         widget: QtWidgets.QWidget,
-        flags: t.Union[Qt.WindowFlags, Qt.WindowType] = Qt.WindowFlags(),
+        flags: t.Union[Qt.WindowFlags, Qt.WindowType] = Qt.WindowFlags(),  # noqa: B008
     ) -> PopoutSubwindow:
         """Add `widget` as a new subwindow to the MDI area.
 
@@ -185,7 +182,7 @@ class PopoutMdiArea(QtWidgets.QMdiArea):
             subwindow = PopoutSubwindow()
             subwindow.setAttribute(Qt.WA_DeleteOnClose, True)
             subwindow.setWidget(widget.widget())
-            widget.setWidget(None)  # type: ignore
+            widget.setWidget(None)  # type: ignore[arg-type]
         else:
             subwindow = PopoutSubwindow()
             subwindow.setAttribute(Qt.WA_DeleteOnClose, True)

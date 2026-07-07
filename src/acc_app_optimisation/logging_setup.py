@@ -16,6 +16,9 @@ import tempfile
 import typing as t
 from logging import FileHandler, StreamHandler
 
+if t.TYPE_CHECKING:
+    from typing_extensions import Self
+
 
 class StreamToLogger(io.TextIOBase):
     """Fake file-like stream object that redirects writes to a logger.
@@ -49,10 +52,10 @@ class StreamToLogger(io.TextIOBase):
             self.logger.log(self.level, self.linebuf.rstrip())
             self.linebuf = ""
 
-    def __enter__(self) -> "StreamToLogger":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *args: t.Any) -> None:
+    def __exit__(self, *args: object) -> None:
         pass
 
 
@@ -98,7 +101,7 @@ def create_handler(filename: t.Union[None, str, os.PathLike]) -> StreamHandler:
         # FileHandler from opening it. Then, we feed the already-open
         # file to the handler and it is none the wiser. Eventually, the
         # handler will correctly close the file.
-        file = tempfile.NamedTemporaryFile(  # pylint: disable=consider-using-with
+        file = tempfile.NamedTemporaryFile(  # noqa: SIM115
             mode="w", prefix=__package__ + "_", suffix=".log", delete=False
         )
         handler = t.cast(StreamHandler, FileHandler(file.name, delay=True))

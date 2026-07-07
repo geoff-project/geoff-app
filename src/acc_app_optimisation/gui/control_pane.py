@@ -71,7 +71,7 @@ class ControlPane(QtWidgets.QWidget):
             ),
         )
         self.lsa_selector.userSelectionChanged.connect(self._on_lsa_user_changed)
-        self.lsa_selector.showCategoryFilter = True  # type: ignore # mypy bug #9911
+        self.lsa_selector.showCategoryFilter = True
         self.tabs = QtWidgets.QTabWidget()
         self.num_opt_tab = NumOptTab(lsa_hooks=lsa_hooks, plot_manager=plot_manager)
         self.rl_exec_tab = RlExecTab(lsa_hooks=lsa_hooks, plot_manager=plot_manager)
@@ -108,7 +108,9 @@ class ControlPane(QtWidgets.QWidget):
     def rbac_login(self, token: "pyrbac.Token") -> None:
         # pylint: disable = import-error, import-outside-toplevel
         from cern.rbac.common import RbaToken
-        from cern.rbac.util.holder import ClientTierTokenHolder  # type: ignore
+        from cern.rbac.util.holder import (  # type: ignore[import-not-found]
+            ClientTierTokenHolder,
+        )
         from java.nio import ByteBuffer
 
         byte_buffer = ByteBuffer.wrap(token.encode())

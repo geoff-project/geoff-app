@@ -76,7 +76,7 @@ class ExecJobBuilder(JobBuilder):
             make_japc=self._get_japc_or_raise,
             token=self._token_source.token,
         )
-        spec: EnvSpec = env.spec  # type: ignore
+        spec: EnvSpec = env.spec
         if spec.max_episode_steps is not None:
             LOG.debug("Default time limit: %d", spec.max_episode_steps)
             self.time_limit = spec.max_episode_steps
@@ -138,7 +138,7 @@ class ExecJob(Job):
         if spec:
             return spec.id
         env_class = type(env)
-        return ".".join([env_class.__module__, env_class.__qualname__])
+        return f"{env_class.__module__}.{env_class.__qualname__}"
 
     def run(self) -> None:
         # pylint: disable = bare-except

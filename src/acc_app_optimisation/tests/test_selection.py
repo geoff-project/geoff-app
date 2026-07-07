@@ -17,7 +17,7 @@ import typing as t
 import pytest
 from cernml.coi import Machine
 
-from acc_app_optimisation.translate import InitialSelection
+from acc_app_optimisation.translate import InitialSelection, SelectionError
 
 # Every tuple in this list describes one set of `coi.Machine`, timing
 # selectors and LSA servers that correspond to each other. There are
@@ -44,7 +44,9 @@ GROUPS = [
 ]
 
 ALL_MISMATCHED_GROUPS = [
-    group for group in itertools.product(*zip(*GROUPS)) if group not in GROUPS
+    group
+    for group in itertools.product(*zip(*GROUPS, strict=True))
+    if group not in GROUPS
 ]
 
 
@@ -102,7 +104,7 @@ def _flatten_groups(*groups: t.Union[str, t.Set[str]]) -> t.Iterator[t.Tuple[str
     )
 
 
-@pytest.mark.parametrize("machines,users,lsa_servers", GROUPS)
+@pytest.mark.parametrize(("machines", "users", "lsa_servers"), GROUPS)
 def test_coherent_results(
     machines: t.Union[str, t.Set[str]],
     users: t.Union[str, t.Set[str]],
@@ -119,7 +121,7 @@ def _matches_str_or_set(result: str, expected: t.Union[str, t.Set[str]]) -> bool
     return (result == expected) if isinstance(expected, str) else (result in expected)
 
 
-@pytest.mark.parametrize("machines,_users,lsa_servers", GROUPS)
+@pytest.mark.parametrize(("machines", "_users", "lsa_servers"), GROUPS)
 def test_only_machine_passed(
     machines: t.Union[str, t.Set[str]],
     _users: t.Union[str, t.Set[str]],
@@ -132,7 +134,7 @@ def test_only_machine_passed(
         assert _matches_str_or_set(selection.lsa_server, lsa_servers)
 
 
-@pytest.mark.parametrize("machines,users,lsa_servers", GROUPS)
+@pytest.mark.parametrize(("machines", "users", "lsa_servers"), GROUPS)
 def test_only_user_passed(
     machines: t.Union[str, t.Set[str]],
     users: t.Union[str, t.Set[str]],
@@ -150,7 +152,7 @@ def test_only_user_passed(
     assert _matches_str_or_set(selection.lsa_server, lsa_servers)
 
 
-@pytest.mark.parametrize("machines,_users,lsa_servers", GROUPS)
+@pytest.mark.parametrize(("machines", "_users", "lsa_servers"), GROUPS)
 def test_only_lsa_server_passed(
     machines: t.Union[str, t.Set[str]],
     _users: t.Union[str, t.Set[str]],
@@ -200,7 +202,7 @@ def _group_compatible(
     return False
 
 
-@pytest.mark.parametrize("machines,users,lsa_servers", ALL_MISMATCHED_GROUPS)
+@pytest.mark.parametrize(("machines", "users", "lsa_servers"), ALL_MISMATCHED_GROUPS)
 def test_mismatched_args_fail(
     machines: t.Union[str, t.Set[str]],
     users: t.Union[str, t.Set[str]],
@@ -214,5 +216,5 @@ def test_mismatched_args_fail(
             assert selection.lsa_server == lsa_server
     else:
         for machine, user, lsa_server in _flatten_groups(machines, users, lsa_servers):
-            with pytest.raises(ValueError):
+            with pytest.raises(SelectionError):
                 InitialSelection(machine, user, lsa_server)

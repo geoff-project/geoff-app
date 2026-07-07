@@ -57,7 +57,7 @@ class _BaseDialog(QDialog):
         self._cfgform = (
             ConfigureWidget(target.get_config()) if is_configurable(target) else None
         )
-        self._controls = QDialogButtonBox(  # type: ignore
+        self._controls = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Apply | QDialogButtonBox.Cancel
         )
         self._controls.button(QDialogButtonBox.Ok).clicked.connect(self._on_ok_clicked)
@@ -242,10 +242,7 @@ class ConfigTimeLimit(gym.Wrapper, coi.Configurable):
         self.value = initial_limit if initial_limit is not None else self.default_value
 
     def get_config(self) -> coi.Config:
-        if is_configurable(self.env):
-            config = self.env.get_config()
-        else:
-            config = coi.Config()
+        config = self.env.get_config() if is_configurable(self.env) else coi.Config()
         config.add(
             "TimeLimit_max_episode_steps",
             self.value,

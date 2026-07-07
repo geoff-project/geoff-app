@@ -9,9 +9,9 @@ from .execute import CannotBuildJob, ExecJob, ExecJobBuilder
 from .wrapper import PreRunMetadata
 
 __all__ = [
-    "GenericAgentFactory",
     "CannotBuildJob",
     "ExecJob",
     "ExecJobBuilder",
+    "GenericAgentFactory",
     "PreRunMetadata",
 ]

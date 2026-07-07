@@ -31,58 +31,58 @@ class FakePackage:
 
 
 @pytest.fixture
-def sys_modules(monkeypatch: pytest.MonkeyPatch) -> t.Iterator[t.Dict[str, ModuleType]]:
+def sys_modules(monkeypatch: pytest.MonkeyPatch) -> t.Dict[str, ModuleType]:
     modules = {"sys": sys}
     monkeypatch.setattr(sys, "modules", modules)
-    yield modules
+    return modules
 
 
 @pytest.fixture
-def fake_module(tmp_path: Path) -> t.Iterator[FakePackage]:
+def fake_module(tmp_path: Path) -> FakePackage:
     name = "module"
     needle = str(Mock)
     path = tmp_path / f"{name}.py"
     with path.open("w") as outfile:
-        outfile.write(f"needle = {repr(needle)}")
-    yield FakePackage(name, needle, path)
+        outfile.write(f"needle = {needle!r}")
+    return FakePackage(name, needle, path)
 
 
 @pytest.fixture
-def fake_package(tmp_path: Path) -> t.Iterator[FakePackage]:
+def fake_package(tmp_path: Path) -> FakePackage:
     name = "package"
     needle = str(Mock(name="fake_package"))
     path = tmp_path / name
     path.mkdir()
     with (path / "__init__.py").open("w") as outfile:
-        outfile.write(f"needle = {repr(needle)}")
-    yield FakePackage(name, needle, path)
+        outfile.write(f"needle = {needle!r}")
+    return FakePackage(name, needle, path)
 
 
 @pytest.fixture
-def fake_big_package(tmp_path: Path) -> t.Iterator[FakePackage]:
+def fake_big_package(tmp_path: Path) -> FakePackage:
     name = "package"
     needle = str(Mock(name="fake_big_package"))
     path = tmp_path / name
     path.mkdir()
     (path / "__init__.py").touch()
     with (path / "first.py").open("w") as outfile:
-        outfile.write(f"needle = {repr(needle)}")
+        outfile.write(f"needle = {needle!r}")
     with (path / "second.py").open("w") as outfile:
         outfile.write("from . import first")
-    yield FakePackage(name, needle, path)
+    return FakePackage(name, needle, path)
 
 
 @pytest.fixture
-def fake_namespace_package(tmp_path: Path) -> t.Iterator[FakePackage]:
+def fake_namespace_package(tmp_path: Path) -> FakePackage:
     name = "package"
     needle = str(Mock(name="fake_namespace_package"))
     path = tmp_path / name
     path.mkdir()
     with (path / "first.py").open("w") as outfile:
-        outfile.write(f"needle = {repr(needle)}")
+        outfile.write(f"needle = {needle!r}")
     with (path / "second.py").open("w") as outfile:
         outfile.write("from . import first")
-    yield FakePackage(name, needle, path)
+    return FakePackage(name, needle, path)
 
 
 def test_import_module(
@@ -95,16 +95,15 @@ def test_import_module(
     assert fake_module.name in sys_modules
 
 
-def test_double_import(
-    sys_modules: t.Dict[str, ModuleType], fake_module: FakePackage
-) -> None:
+@pytest.mark.usefixtures("sys_modules")
+def test_double_import(fake_module: FakePackage) -> None:
     first: t.Any = foreign_imports.import_from_path(str(fake_module.path))
     second: t.Any = foreign_imports.import_from_path(str(fake_module.path))
     assert first is second
 
 
 def test_import_package(
-    sys_modules: t.Dict[str, ModuleType], fake_package: FakePackage
+    sys_modules: t.Dict[str, str], fake_package: FakePackage
 ) -> None:
     module: t.Any = foreign_imports.import_from_path(str(fake_package.path))
     assert module.needle == fake_package.needle
@@ -148,9 +147,8 @@ def test_import_in_namespace_package(
     assert not namespace.__spec__.has_location
 
 
-def test_import_bare_namespace_package(
-    sys_modules: t.Dict[str, ModuleType], fake_namespace_package: FakePackage
-) -> None:
+@pytest.mark.usefixtures("sys_modules")
+def test_import_bare_namespace_package(fake_namespace_package: FakePackage) -> None:
     with pytest.raises(foreign_imports.UselessNamespacePackage):
         foreign_imports.import_from_path(str(fake_namespace_package.path))
 
@@ -183,10 +181,9 @@ def test_backup_keep_on_success(sys_modules: t.Dict[str, ModuleType]) -> None:
     # On failure, sys.modules is restored.
     outer = {"outer": t.cast(ModuleType, Mock()), "sys": sys}
     sys_modules.update(outer)
-    with pytest.raises(ValueError):
-        with backup_stack:
-            sys.modules.clear()
-            raise ValueError()
+    with pytest.raises(ValueError, match=r"^$"), backup_stack:  # noqa: PT012
+        sys.modules.clear()
+        raise ValueError
     assert sys.modules == outer
     # On success, it remains at inner, but backup_stack still pop its
     # stack.
@@ -213,22 +210,20 @@ def test_report_modification(sys_modules: t.Dict[str, ModuleType]) -> None:
     ]
 
 
-def test_root_module_not_found(
-    sys_modules: t.Dict[str, ModuleType], fake_module: FakePackage
-) -> None:
-    with pytest.raises(ModuleNotFoundError, match="none\\.py$"):
+@pytest.mark.usefixtures("sys_modules")
+def test_root_module_not_found(fake_module: FakePackage) -> None:
+    with pytest.raises(ModuleNotFoundError, match=r"none\.py$"):
         foreign_imports.import_from_path(str(fake_module.path / "none.py"))
 
 
-def test_child_module_not_found(
-    sys_modules: t.Dict[str, ModuleType], fake_module: FakePackage
-) -> None:
-    with pytest.raises(ModuleNotFoundError, match="^module.child$"):
+@pytest.mark.usefixtures("sys_modules")
+def test_child_module_not_found(fake_module: FakePackage) -> None:
+    with pytest.raises(ModuleNotFoundError, match=r"^module\.child$"):
         foreign_imports.import_from_path(str(fake_module.path) + "::child")
 
 
 @pytest.mark.parametrize(
-    "name, expected_path, expected_submodules",
+    ("name", "expected_path", "expected_submodules"),
     [
         ("foo", PurePosixPath("foo"), ()),
         ("foo::bar", PurePosixPath("foo"), ("bar",)),

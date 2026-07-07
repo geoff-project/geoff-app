@@ -19,11 +19,11 @@ class BaseSkeletonPointsWidget(QtWidgets.QWidget):
 
     def skeletonPoints(self) -> t.Tuple[float, ...]:
         """Parse the skeleton points entered by the user."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def setSkeletonPoints(self, points: t.Tuple[float, ...]) -> None:
         """Update the control to display the given points."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
 
 class SkeletonPointsViewWidget(BaseSkeletonPointsWidget):
@@ -130,7 +130,7 @@ class WhitespaceDelimitedDoubleValidator(QtGui.QDoubleValidator):
     def validate(
         self, text: str, pos: int
     ) -> t.Tuple[QtGui.QValidator.State, str, int]:
-        "Implementation of `QValidator.validate()`."
+        """Implementation of `QValidator.validate()`."""
         parts = []
         # Start out with the best validator state: acceptable. As we go
         # through the numbers, the state can only get worse:

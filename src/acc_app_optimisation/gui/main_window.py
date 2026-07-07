@@ -76,14 +76,14 @@ class MdiViewMenu(QtWidgets.QMenu):
         view_mode = mdi_area.viewMode()
 
         view_mode_group = QtWidgets.QActionGroup(self)
-        QtWidgets.QAction(  # type: ignore
+        QtWidgets.QAction(  # type: ignore[call-overload]
             "&Windows",
             parent=view_mode_group,
             checkable=True,
             checked=view_mode == QtWidgets.QMdiArea.SubWindowView,
             triggered=lambda: self._on_change_view(QtWidgets.QMdiArea.SubWindowView),
         )
-        QtWidgets.QAction(  # type: ignore
+        QtWidgets.QAction(  # type: ignore[call-overload]
             "&Tabs",
             parent=view_mode_group,
             checkable=True,
@@ -93,12 +93,12 @@ class MdiViewMenu(QtWidgets.QMenu):
 
         self._arrange_group = QtWidgets.QActionGroup(self)
         self._arrange_group.setEnabled(True)
-        QtWidgets.QAction(  # type: ignore
+        QtWidgets.QAction(  # type: ignore[call-overload]
             "&Cascade windows",
             parent=self._arrange_group,
             triggered=mdi_area.cascadeSubWindows,
         )
-        QtWidgets.QAction(  # type: ignore
+        QtWidgets.QAction(  # type: ignore[call-overload]
             "Ti&le windows",
             parent=self._arrange_group,
             triggered=mdi_area.tileSubWindows,
@@ -190,7 +190,6 @@ class MainMdiArea(PopoutMdiArea):
         if event.spontaneous():
             return
         # The arrangement will be done by MainWindow after PlotManager is created
-        pass
 
 
 class MainWindow(ApplicationFrame):
@@ -208,7 +207,7 @@ class MainWindow(ApplicationFrame):
         model: t.Optional[LogConsoleModel] = None,
     ) -> None:
         super().__init__(use_timing_bar=True, use_rbac=True, use_screenshot=True)
-        self.appVersion = version  # type: ignore # mypy bug #9911
+        self.appVersion = version
 
         self._mdi = MainMdiArea()
         self.setCentralWidget(self._mdi)
@@ -261,7 +260,7 @@ class MainWindow(ApplicationFrame):
         self._on_machine_changed(self._control_pane.machine_combo.currentText())
 
         console = LogConsole(model=model)
-        console.expanded = False  # type: ignore # mypy bug #9911
+        console.expanded = False
         log_dock = LogConsoleDock(
             console=console,
             allowed_areas=Qt.DockWidgetAreas(Qt.BottomDockWidgetArea),
@@ -310,7 +309,7 @@ class MainWindow(ApplicationFrame):
         # mode without going through our "fullscreen" menu item. If this
         # happens, we need to manually update the menu item's checkbox.
         if isinstance(event, QtGui.QWindowStateChangeEvent):
-            is_fullscreen = self.windowState() & Qt.WindowFullScreen  # type: ignore
+            is_fullscreen = self.windowState() & Qt.WindowFullScreen
             self._fullscreen_action.setChecked(bool(is_fullscreen))
 
     def timingBarAction(self) -> QtWidgets.QAction:

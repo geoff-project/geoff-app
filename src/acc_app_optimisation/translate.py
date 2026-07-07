@@ -15,6 +15,10 @@ from cernml import coi
 from pylogbook import NamedActivity
 
 
+class SelectionError(ValueError):
+    """Command-line arguments are inconsistent."""
+
+
 class InitialSelection:
     """Unify CLI arguments --machine, --user and --lsa-server.
 
@@ -97,7 +101,7 @@ def _deduce_machine(
     if timing_domain:
         translated_machine = timing_domain_to_machine(timing_domain)
         if not translated_machine:
-            raise ValueError(
+            raise SelectionError(
                 f"no machine found for timing domain {timing_domain.name!r}"
             )
         return translated_machine
@@ -105,7 +109,7 @@ def _deduce_machine(
         try:
             translated_machine = lsa_server_to_machine(lsa_server)
         except KeyError:
-            raise ValueError(
+            raise SelectionError(
                 f"no machine found for LSA server {lsa_server.upper()!r}"
             ) from None
         if translated_machine:
@@ -130,17 +134,17 @@ def _assert_consistent_timing_domain(
 ) -> None:
     machine_timing_domain = machine_to_timing_domain(machine)
     if not machine_timing_domain:
-        raise ValueError(
+        raise SelectionError(
             "timing selector was passed but machine "
             f"{machine.name!r} has no timing domain"
         )
     if machine_timing_domain != timing_domain:
         if machine_timing_domain.name == machine.name:
-            raise ValueError(
+            raise SelectionError(
                 f"timing selector is in domain {timing_domain.name!r}, "
                 f"but machine is {machine.name!r}"
             )
-        raise ValueError(
+        raise SelectionError(
             f"timing selector is in domain {timing_domain.name!r}, "
             f"but machine {machine.name!r} has domain "
             f"{machine_timing_domain.name!r}"
@@ -162,12 +166,12 @@ def _assert_consistent_lsa_accelerator(machine: coi.Machine, lsa_server: str) ->
     # If both have been selected by the user, they must agree.
     if lsa_accelerator != machine_accelerator:
         if machine.name == machine_accelerator.name:
-            raise ValueError(
+            raise SelectionError(
                 f"selected machine implies LSA database "
                 f"{machine_accelerator.name!r}, but "
                 f"{lsa_accelerator.name!r} is selected"
             )
-        raise ValueError(
+        raise SelectionError(
             f"selected machine {machine.name!r} implies LSA database "
             f"{machine_accelerator.name!r}, but "
             f"{lsa_accelerator.name!r} is selected"
@@ -256,13 +260,15 @@ def user_to_timing_domain(user: str) -> t.Optional[TimingBarDomain]:
     try:
         domain, user, _cycle = user.split(".")
     except ValueError:
-        raise ValueError(f"expected format <domain>.USER.<cycle>: {user!r}") from None
+        raise SelectionError(
+            f"expected format <domain>.USER.<cycle>: {user!r}"
+        ) from None
     if user.upper() != "USER":
-        raise ValueError(f"middle of timing selector must be 'USER': {user!r}")
+        raise SelectionError(f"middle of timing selector must be 'USER': {user!r}")
     try:
         return TimingBarDomain[domain]
     except KeyError:
-        raise ValueError(f"unknown timing domain: {user!r}") from None
+        raise SelectionError(f"unknown timing domain: {user!r}") from None
 
 
 def machine_to_activity(machine: coi.Machine) -> t.Union[None, str, NamedActivity]:

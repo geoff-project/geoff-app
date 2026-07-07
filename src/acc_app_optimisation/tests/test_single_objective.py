@@ -25,9 +25,8 @@ from acc_app_optimisation.job_control.single_objective import OptJobBuilder
 
 
 def make_mock_constraint(shape: t.Tuple[int, ...]) -> NonlinearConstraint:
-    return NonlinearConstraint(
-        lambda _: np.random.uniform(-1.0, 1.0, size=shape), 0.0, 1.0
-    )
+    rng = np.random.default_rng()
+    return NonlinearConstraint(lambda _: rng.uniform(-1.0, 1.0, size=shape), 0.0, 1.0)
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +76,7 @@ def test_runner(
     monkeypatch.setattr("cernml.coi.spec", coi_spec)
     recv = Mock()
     job_builder = OptJobBuilder()
-    job_builder.problem_id = optimizable.spec.id  # type:ignore
+    job_builder.problem_id = optimizable.spec.id
     job_builder.optimizer = make(opt_name)
     # Ensure that ExtremumSeeking terminates.
     if hasattr(job_builder.optimizer, "max_calls"):
@@ -90,9 +89,9 @@ def test_runner(
     threadpool.start(job_builder.build_job())
     threadpool.waitForDone()
     # Then:
-    coi_make.assert_not_called()  # type:ignore
-    coi_spec.assert_called_once_with(optimizable.spec.id)  # type:ignore
-    optimizable.spec.make.assert_called_once_with()  # type:ignore
-    optimizable.get_initial_params.assert_called_once_with()  # type:ignore
-    steps = optimizable.compute_single_objective.call_count  # type:ignore
+    coi_make.assert_not_called()
+    coi_spec.assert_called_once_with(optimizable.spec.id)
+    optimizable.spec.make.assert_called_once_with()
+    optimizable.get_initial_params.assert_called_once_with()
+    steps = optimizable.compute_single_objective.call_count
     assert steps >= 5

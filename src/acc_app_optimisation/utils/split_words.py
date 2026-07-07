@@ -22,10 +22,10 @@ class Token(t.NamedTuple):
 
 
 def split_words_and_spaces(text: str) -> t.Iterator[Token]:
-    """Return an iterator over words and spaces in the given text.
+    r"""Return an iterator over words and spaces in the given text.
 
-    The iterator alternates between `Token`s that contain only
-    non-whitespace characters and `Token`s that only contain whitespace
+    The iterator alternates between `Token`\ s that contain only
+    non-whitespace characters and `Token`\ s that only contain whitespace
     characters.
 
         >>> for token in split_words_and_spaces('  A BC \n D '):

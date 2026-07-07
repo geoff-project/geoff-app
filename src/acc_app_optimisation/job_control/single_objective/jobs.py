@@ -178,28 +178,28 @@ class OptJob(Job):
 
     def get_optimization_space(self) -> gym.spaces.Box:
         """Extract the optimization space from the problem."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def compute_loss(self, normalized_action: np.ndarray) -> float:
         """Extract the optimization space from the problem."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def run_optimization(self) -> None:
         """The implementation of the optimization procedure."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def reset(self) -> None:
         """Evaluate the problem at x_i for single optimizable and x_0 for function optimizable."""
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def get_param_names(self) -> t.Tuple[str, ...]:
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def get_constraint_names(self) -> t.Tuple[str, ...]:
-        raise NotImplementedError()
+        raise NotImplementedError
 
     def get_objective_name(self) -> str:
-        raise NotImplementedError()
+        raise NotImplementedError
 
     @QtCore.pyqtSlot()
     def run(self) -> None:
@@ -225,7 +225,7 @@ class OptJob(Job):
                 emit the `~Signals.step_started` signal.
         """
         if self._token_source.token.cancellation_requested:
-            raise BenignCancelledError()
+            raise BenignCancelledError
         # Yield at least once per optimization step. This releases
         # Python's Global Interpreter Lock (GIL) and gives the main
         # thread a chance to process GUI events.
@@ -442,10 +442,10 @@ class FunctionOptimizableJob(OptJob):
             LOG.info("start reset of %s using %s", self.problem_id, self.optimizer_id)
             # TODO: Only reset up to and including the current point.
             token = self._token_source.token
-            for point, x_0 in zip(self.skeleton_points, self.all_x_0):
+            for point, x_0 in zip(self.skeleton_points, self.all_x_0, strict=False):
                 if token.cancellation_requested:
                     token.complete_cancellation()
-                    raise BenignCancelledError()
+                    raise BenignCancelledError
                 LOG.info("next skeleton point: %g", point)
                 LOG.info("x0 = %s", x_0)
                 self._signals.new_skeleton_point_selected.emit(point)
@@ -492,9 +492,9 @@ class FunctionOptimizableJob(OptJob):
                 max_function_evaluations=_guess_maxfevs(self.optimizer),
             )
         )
-        for point, x_0 in zip(self.skeleton_points, self.all_x_0):
+        for point, x_0 in zip(self.skeleton_points, self.all_x_0, strict=False):
             if self._token_source.token.cancellation_requested:
-                raise BenignCancelledError()
+                raise BenignCancelledError
             LOG.info("next skeleton point: %g", point)
             LOG.info("x0 = %s", x_0)
             self._signals.new_skeleton_point_selected.emit(point)
@@ -585,7 +585,7 @@ def _get_any_obj_repr(obj: t.Any) -> str:
     if not name:
         return repr(obj)
     module: str = getattr(class_, "__module__", "<unknown module>")
-    return ".".join((module, name))
+    return f"{module}.{name}"
 
 
 def _guess_maxfevs(optimizer: opt.Optimizer) -> t.Optional[int]:

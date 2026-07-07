@@ -101,6 +101,52 @@ target-version = ['py311']
 [tool.isort]
 profile = 'black'
 
+[tool.ruff]
+fix = true
+src = ['src', 'test']
+target-version = 'py311'
+
+[tool.ruff.lint]
+extend-select = [
+    'A', 'ARG', 'ASYNC', 'B', 'C4', 'C90', 'COM818', 'D', 'DTZ', 'EXE', 'FLY',
+    'I', 'ISC', 'NPY', 'PD', 'PERF', 'PGH', 'PIE', 'PT', 'PTH', 'PYI', 'RET',
+    'RSE', 'RUF', 'SIM', 'SLOT', 'T10', 'TRY',
+]
+ignore = [
+    # TODO: These require a lot of fixes.
+    'D100', # undocumented public module
+    'D101', # undocumented public class
+    'D102', # undocumented public method
+    'D103', # undocumented public function
+    'D104', # undocumented public package
+    'D106', # undocumented public nested class
+    # ---
+    'D105',   # Missing docstring in magic method
+    'D107',   # Missing docstring in __init__
+    'D412',   # No blank lines allowed between a section header and its content
+    'D417',   # Missing argument description in the docstring
+    'TRY301', # Abstract `raise` to an inner function
+    'TRY003', # Avoid specifying long messages outside the exception class
+]
+unfixable = [
+    'F401',  # unused-import
+]
+allowed-confusables = [' ', '–', '×']
+
+[tool.ruff.lint.per-file-ignores]
+'src/cernml/evert/_runner.py' = ['ARG', 'B', 'C', 'SIM', 'PYI036']
+'{tests,docs}/*' = ['A001', 'ARG', 'D']
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
+
+[tool.ruff.lint.pydocstyle]
+convention = 'google'
+ignore-decorators = ['overload', 'overrides']
+
 [tool.pylint]
 main.ignore-patterns = ['.*\.pyi$', 'test_.*\.py$']
 main.extension-pkg-whitelist = ['PyQt5']
@@ -128,22 +174,15 @@ main.extension-pkg-whitelist = ['PyQt5']
 disallow_untyped_defs = true
 explicit_package_bases = true
 mypy_path = '$MYPY_CONFIG_FILE_DIR/src'
+enable_error_code = ['ignore-without-code']
 
 [[tool.mypy.overrides]]
 module = [
-    'cern_isolde_offline_env.*',
-    'cern_sps_splitter_opt_env.*',
-    'gym.*',
-    'jpype.*',
-    'linac3_lebt_tuning.*',
-    'matplotlib.*',
     'scipy.*',
     'skopt.*',
-    'psb_extr_and_recomb_optim.*',
     'pjlsa.*',
     'pybobyqa.*',
     'pyqtgraph.*',
     'pytestqt.*',
-    'sps_blowup.*',
 ]
 ignore_missing_imports = true

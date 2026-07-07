@@ -11,15 +11,10 @@
 from __future__ import annotations
 
 import argparse
-import importlib
+import importlib.metadata
 import logging
 import sys
 import typing as t
-
-try:
-    from importlib import metadata
-except ImportError:
-    import importlib_metadata as metadata  # type: ignore
 
 import pjlsa
 from accwidgets.log_console import LogConsoleModel
@@ -225,7 +220,7 @@ def main(argv: list) -> int:
     """Main function. Pass sys.argv."""
     # pylint: disable = import-outside-toplevel
     args = get_parser().parse_args(argv[1:])
-    version = metadata.version(__package__)
+    version = importlib.metadata.version(__package__)
     if args.version:
         print(f"GeOFF v{version}")
         return 0

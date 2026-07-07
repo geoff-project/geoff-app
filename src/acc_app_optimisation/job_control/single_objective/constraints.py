@@ -63,6 +63,6 @@ def convert_linear_constraint(cons: LinearConstraint) -> NonlinearConstraint:
         lambda x: np.dot(cons.A, x),
         cons.lb,
         cons.ub,
-        jac=lambda x: cons.A,
+        jac=lambda _: cons.A,
         keep_feasible=cons.keep_feasible,
     )

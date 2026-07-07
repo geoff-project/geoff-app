@@ -52,7 +52,7 @@ class JobBuilder(abc.ABC):
         Raises:
             CannotBuildJob: If any necessary argument is missing.
         """
-        raise NotImplementedError()
+        raise NotImplementedError
 
 
 class Job(QtCore.QRunnable):
