@@ -26,15 +26,15 @@ def coerce_float(number: t.SupportsFloat) -> float:
     Examples:
 
         >>> type(coerce_float(1))
-        <type float>
+        <class 'float'>
         >>> type(coerce_float(1.0))
-        <type float>
+        <class 'float'>
         >>> import numpy as np
         >>> type(coerce_float(np.single(1.0)))
-        <type float>
+        <class 'float'>
         >>> from fractions import Fraction
         >>> type(coerce_float(Fraction(22, 7)))
-        <type float>
+        <class 'float'>
         >>> type(coerce_float('1.0'))
         Traceback (most recent call last):
         ...

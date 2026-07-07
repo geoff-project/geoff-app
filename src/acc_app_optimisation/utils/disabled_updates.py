@@ -21,13 +21,13 @@ def disabled_updates(widget: W) -> Iterator[W]:
     """Temporarily disable painting for the given widget.
 
     Example:
-
+        >>> _ = getfixture("qtbot")
         >>> w = QWidget()
         >>> assert w.updatesEnabled()
         >>> with disabled_updates(w) as w_inner:
         ...     assert w_inner is w
         ...     assert not w.updatesEnabled()
-        ... assert w.updatesEnabled()
+        >>> assert w.updatesEnabled()
     """
     old_state = widget.updatesEnabled()
     widget.setUpdatesEnabled(False)

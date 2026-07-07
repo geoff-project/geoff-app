@@ -40,7 +40,7 @@ def optimizable() -> cernml.coi.SingleOptimizable:
         spec=cernml.coi.SingleOptimizable, autospec=cernml.coi.SingleOptimizable
     )
     result.unwrapped = result
-    result.metadata = {"render.modes": []}
+    result.metadata = {"render_modes": []}
     result.constraints = [
         make_mock_constraint(shape=()),
         make_mock_constraint(shape=(3,)),
@@ -69,6 +69,7 @@ def test_runner(
     *,
     opt_name: str,
 ) -> None:
+    assert optimizable.spec is not None
     # Given:
     coi_make = Mock(name="cernml.coi.make", return_value=optimizable)
     monkeypatch.setattr("cernml.coi.make", coi_make)
@@ -89,9 +90,11 @@ def test_runner(
     threadpool.start(job_builder.build_job())
     threadpool.waitForDone()
     # Then:
+    assert isinstance(optimizable, Mock)
+    assert isinstance(optimizable.spec.make, Mock)
     coi_make.assert_not_called()
     coi_spec.assert_called_once_with(optimizable.spec.id)
-    optimizable.spec.make.assert_called_once_with()
+    optimizable.spec.make.assert_called_once_with(order_enforce=False)
     optimizable.get_initial_params.assert_called_once_with()
     steps = optimizable.compute_single_objective.call_count
     assert steps >= 5
