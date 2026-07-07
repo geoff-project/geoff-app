@@ -1,13 +1,13 @@
 ### generated_by: acc-py app lock
 ### base_python: 2023.06
-### reqs: eJxlkc1u4yAUhfd+CitrQP5pWo065AFm1a6jUQT02qHFQOGmHbrIs/fiRGqrkcXCl+Nzv3P856FE6M+yF13zUB5xe5Zb0Q+NMubdPs2Aea9iPExJLcDmpOKRuTAfTPA5OGAuq0MGBwZDYkkrw7JJAD4fAzK0i/Uz1yr9PcuRFhhIfnHcBLuTnfj17Z2HWNUfkPJeB11eFbteQiZLGwvLL6S5GP2w4ie0Lu8XhdEFdFaz+ExYLJZnFQ190Im625+WWGrOoWuwxAoG/5BILUXZyRtxe9/GgsfgD29EQdP2d7sZqYtNEwtl1iG81O1jk1FpB5SLklsPeTzLgcYVieeY6TiLCKmG4uDfJCF0ou+/FB+ZK2dnv4BfFRVyK24aslNm5BrUUp05njyBrn9HDE3MujInrvwTT2DCoi+9VQE9zQxhmr6q5GFa9cogxeG68LS6rTQXGAc2cVL4PJF+3XnFuaPOqA/IuJO3ortvV6dWynZTh5vrJX/FWt7w3/0nDfPP9Q==
+### reqs: eJxlkc1u2zAQhO96CsFnktBPnKJIqAfoKT0bgUEyK5kJRTLkOglz8LN3qRhIi0LQQbuD2W9Gvx5KhP4ie9E1D+U37i9yL/qhUca826cFMB9UjMc5qRXYklQ8MReWowk+BwfMZXXM4MBgSCxpZVg2CcDnU0CGdrV+4Vqlx4sc6YCB5FfHTbCT7MTPv755iFX9CSkfdNDlVbHrEjJZ2lhYfiHN41SN/rHiZ7QuH1aF0QV0VrP4TFgslmcVDV3uRL3tz2ssE+UcugZLrGDwgURqKcokb8TtXRsLnoI/vhEFTdv7djdSF7smFsqsQ3ipMcYmo9IOKBcltx7yeJEDjSsSzzHT6ywipBqKg3+ThNCJvv9WfGaunF38Cn5TVMi9uGnITpmRa1BrdeZ49gS6/R0xNDHrypy48k88gQmr/uqtCuhpFgjz/F0lD/OmVwYpDteFp81to/mCcWATJ4XPM+m3m1ecH9QZ9QEZJ3krurt2c2qlbHd1uLsu+SvW8ob/9n8ASOTPdQ==
 acc-app-optimisation
 accwidgets==3.0.26
 cern-leir-transfer-line-env==0.7.0
 cern-sps-splitter-opt-env==0.0.11
 cern-sps-zs-alignment-env==0.5.4
 cernml-coi==0.9.6
-cernml-coi-optimizers==3.0.0
+cernml-coi-optimizers==4.0.4
 cernml-coi-utils==0.3.1
 cernml-extremum-seeking==4.2.1
 charset-normalizer==3.5.3
