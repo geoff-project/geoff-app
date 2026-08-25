@@ -134,8 +134,7 @@ unfixable = [
 allowed-confusables = [' ', '–', '×']
 
 [tool.ruff.lint.per-file-ignores]
-'src/cernml/evert/_runner.py' = ['ARG', 'B', 'C', 'SIM', 'PYI036']
-'{tests,docs}/*' = ['A001', 'ARG', 'D']
+'src/geoff_app/tests/*' = ['A001', 'ARG', 'D', 'LOG015']
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
