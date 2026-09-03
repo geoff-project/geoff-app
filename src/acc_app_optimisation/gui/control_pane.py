@@ -4,6 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
+from __future__ import annotations
+
 import contextlib
 import typing as t
 from logging import getLogger
@@ -37,17 +39,17 @@ LOG = getLogger(__name__)
 class ControlPane(QtWidgets.QWidget):
     def __init__(
         self,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
         *,
         japc: pyjapc.PyJapc,
-        lsa: "pjlsa.LSAClient",
-        lsa_hooks: "GeoffHooks",
-        plot_manager: "PlotManager",
+        lsa: pjlsa.LSAClient,
+        lsa_hooks: GeoffHooks,
+        plot_manager: PlotManager,
     ) -> None:
         super().__init__(parent)
         # Set up internal attributes.
         self._japc = japc
-        self._last_lsa_selection: t.Dict[str, str] = {}
+        self._last_lsa_selection: dict[str, str] = {}
         self._finalizers = contextlib.ExitStack()
         # Build the GUI.
         large = QtGui.QFont()
@@ -105,7 +107,7 @@ class ControlPane(QtWidgets.QWidget):
         finally:
             self.lsa_selector.model.filter_categories = {default_category}
 
-    def rbac_login(self, token: "pyrbac.Token") -> None:
+    def rbac_login(self, token: pyrbac.Token) -> None:
         # pylint: disable = import-error, import-outside-toplevel
         from cern.rbac.common import RbaToken
         from cern.rbac.util.holder import (  # type: ignore[import-not-found]

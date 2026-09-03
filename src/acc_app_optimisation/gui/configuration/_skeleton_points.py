@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
-import typing as t
+from __future__ import annotations
 
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
@@ -17,11 +17,11 @@ class BaseSkeletonPointsWidget(QtWidgets.QWidget):
 
     # pylint: disable = invalid-name
 
-    def skeletonPoints(self) -> t.Tuple[float, ...]:
+    def skeletonPoints(self) -> tuple[float, ...]:
         """Parse the skeleton points entered by the user."""
         raise NotImplementedError
 
-    def setSkeletonPoints(self, points: t.Tuple[float, ...]) -> None:
+    def setSkeletonPoints(self, points: tuple[float, ...]) -> None:
         """Update the control to display the given points."""
         raise NotImplementedError
 
@@ -31,8 +31,8 @@ class SkeletonPointsViewWidget(BaseSkeletonPointsWidget):
 
     def __init__(
         self,
-        points: t.Tuple[float, ...],
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        points: tuple[float, ...],
+        parent: QtWidgets.QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         description = QtWidgets.QLabel(
@@ -55,11 +55,11 @@ class SkeletonPointsViewWidget(BaseSkeletonPointsWidget):
         # pylint: disable = invalid-name
         self.edit.setFocus()
 
-    def skeletonPoints(self) -> t.Tuple[float, ...]:
+    def skeletonPoints(self) -> tuple[float, ...]:
         """Parse the skeleton points entered by the user."""
         return self._points
 
-    def setSkeletonPoints(self, points: t.Tuple[float, ...]) -> None:
+    def setSkeletonPoints(self, points: tuple[float, ...]) -> None:
         """Update the control to display the given points."""
         self._points = tuple(sorted(points))
         self.edit.setText(self._get_points_text())
@@ -75,8 +75,8 @@ class SkeletonPointsEditWidget(BaseSkeletonPointsWidget):
 
     def __init__(
         self,
-        points: t.Tuple[float, ...],
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        points: tuple[float, ...],
+        parent: QtWidgets.QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         description = QtWidgets.QLabel(
@@ -108,10 +108,10 @@ class SkeletonPointsEditWidget(BaseSkeletonPointsWidget):
         # pylint: disable = invalid-name
         self.edit.setFocus()
 
-    def skeletonPoints(self) -> t.Tuple[float, ...]:
+    def skeletonPoints(self) -> tuple[float, ...]:
         """Parse the skeleton points entered by the user."""
         locale = self.edit.validator().locale()
-        points: t.MutableSet[float] = set()
+        points = set()
         for word in self.edit.text().split():
             point, success = locale.toDouble(word)
             if not success:
@@ -119,7 +119,7 @@ class SkeletonPointsEditWidget(BaseSkeletonPointsWidget):
             points.add(point)
         return tuple(sorted(points))
 
-    def setSkeletonPoints(self, points: t.Tuple[float, ...]) -> None:
+    def setSkeletonPoints(self, points: tuple[float, ...]) -> None:
         """Update the control to display the given points."""
         self.edit.setText(" ".join(str(point) for point in points))
 
@@ -127,9 +127,7 @@ class SkeletonPointsEditWidget(BaseSkeletonPointsWidget):
 class WhitespaceDelimitedDoubleValidator(QtGui.QDoubleValidator):
     """A `QValidator` that accepts a list of doubles, delimited by whitespace."""
 
-    def validate(
-        self, text: str, pos: int
-    ) -> t.Tuple[QtGui.QValidator.State, str, int]:
+    def validate(self, text: str, pos: int) -> tuple[QtGui.QValidator.State, str, int]:
         """Implementation of `QValidator.validate()`."""
         parts = []
         # Start out with the best validator state: acceptable. As we go

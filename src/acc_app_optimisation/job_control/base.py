@@ -145,5 +145,5 @@ def catching_exceptions(
     except:  # noqa: E722
         # Exiting a thread via exception terminates the entire
         # application, so we must catch _everything_ here.
-        logger.error(f"aborted {name}", exc_info=True)
+        logger.exception(f"aborted {name}")
         on_exception(traceback.TracebackException(*sys.exc_info()))

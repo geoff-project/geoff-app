@@ -50,7 +50,7 @@ class _BaseDialog(QDialog):
 
     config_applied = pyqtSignal()
 
-    def __init__(self, target: t.Any, parent: t.Optional[QWidget] = None) -> None:
+    def __init__(self, target: t.Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Configuring {_get_configurable_name(target)} …")
         self.target = target
@@ -91,7 +91,7 @@ class _BaseDialog(QDialog):
         try:
             values = self._cfgform.current_values()
             self.target.apply_config(values)
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as exc:  # noqa: BLE001
             LOG.warning("configuration failed validation: %s", exc)
             _show_config_failed(self.target, exc, parent=self)
             return False
@@ -107,9 +107,7 @@ class PureDialog(_BaseDialog):
         parent: The parent widget to attach to.
     """
 
-    def __init__(
-        self, target: coi.Configurable, parent: t.Optional[QWidget] = None
-    ) -> None:
+    def __init__(self, target: coi.Configurable, parent: QWidget | None = None) -> None:
         super().__init__(target, parent)
         assert self._cfgform is not None
         main_layout = QVBoxLayout(self)
@@ -130,11 +128,11 @@ class OptimizableDialog(_BaseDialog):
     def __init__(
         self,
         target: AnyOptimizable,
-        skeleton_points: t.Tuple[float, ...] = (),
-        parent: t.Optional[QWidget] = None,
+        skeleton_points: tuple[float, ...] = (),
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(target, parent)
-        self._points_page: t.Optional[BaseSkeletonPointsWidget]
+        self._points_page: BaseSkeletonPointsWidget | None
         self._tab_widget = QTabWidget()
         if self._cfgform is not None:
             self._tab_widget.addTab(self._cfgform, "Configuration")
@@ -154,10 +152,10 @@ class OptimizableDialog(_BaseDialog):
         main_layout.addWidget(self._tab_widget)
         main_layout.addWidget(self._controls)
 
-    def skeletonPoints(self) -> t.Tuple[float, ...]:
+    def skeletonPoints(self) -> tuple[float, ...]:
         return self._skeleton_points
 
-    def setSkeletonPoints(self, points: t.Tuple[float, ...]) -> None:
+    def setSkeletonPoints(self, points: tuple[float, ...]) -> None:
         if self._points_page is not None:
             self._skeleton_points = points
             self._points_page.setSkeletonPoints(points)
@@ -221,7 +219,7 @@ class EnvDialog(_BaseDialog):
     """
 
     def __init__(
-        self, env: gym.Env, time_limit: int, parent: t.Optional[QWidget] = None
+        self, env: gym.Env, time_limit: int, parent: QWidget | None = None
     ) -> None:
         self._configurable = ConfigTimeLimit(env, time_limit)
         super().__init__(self._configurable, parent)
@@ -235,7 +233,7 @@ class EnvDialog(_BaseDialog):
 
 
 class ConfigTimeLimit(gym.Wrapper, coi.Configurable):
-    def __init__(self, env: gym.Env, initial_limit: t.Optional[int] = None) -> None:
+    def __init__(self, env: gym.Env, initial_limit: int | None = None) -> None:
         super().__init__(env)
         spec = getattr(self, "spec", None)
         self.default_value = getattr(spec, "max_episode_steps", 0)
@@ -260,7 +258,7 @@ class ConfigTimeLimit(gym.Wrapper, coi.Configurable):
 
 
 def _show_config_failed(
-    target: coi.Configurable, exc: Exception, parent: t.Optional[QWidget]
+    target: coi.Configurable, exc: Exception, parent: QWidget | None
 ) -> None:
     dialog = exception_dialog(
         exc,
@@ -271,7 +269,7 @@ def _show_config_failed(
     dialog.show()
 
 
-def _show_skeleton_points_failed(exc: Exception, parent: t.Optional[QWidget]) -> None:
+def _show_skeleton_points_failed(exc: Exception, parent: QWidget | None) -> None:
     dialog = exception_dialog(
         exc,
         title="Configuration validation",
@@ -282,11 +280,11 @@ def _show_skeleton_points_failed(exc: Exception, parent: t.Optional[QWidget]) ->
 
 
 def _get_configurable_name(configurable: t.Any) -> str:
-    spec: t.Union[None, gym.envs.registration.EnvSpec, optimizers.OptimizerSpec] = (
-        getattr(configurable, "spec", None)
+    spec: gym.envs.registration.EnvSpec | optimizers.OptimizerSpec | None = getattr(
+        configurable, "spec", None
     )
     if spec is not None:
-        name: t.Optional[str] = getattr(spec, "id", None) or getattr(spec, "name", None)
+        name: str | None = getattr(spec, "id", None) or getattr(spec, "name", None)
         if name:
             return name
         entry_point = getattr(spec, "entry_point", None)

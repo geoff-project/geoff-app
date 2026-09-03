@@ -6,6 +6,8 @@
 
 """Definition of the main window for the app."""
 
+from __future__ import annotations
+
 import typing as t
 from logging import getLogger
 
@@ -54,7 +56,7 @@ class DumbDockWidget(QtWidgets.QDockWidget):
     """
 
     def __init__(
-        self, parent: t.Optional[QtWidgets.QWidget] = None, **kwargs: t.Any
+        self, parent: QtWidgets.QWidget | None = None, **kwargs: t.Any
     ) -> None:
         super().__init__(parent, **kwargs)
         self.setFeatures(self.NoDockWidgetFeatures)
@@ -69,7 +71,7 @@ class MdiViewMenu(QtWidgets.QMenu):
         self,
         title: str,
         mdi_area: QtWidgets.QMdiArea,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
     ) -> None:
         super().__init__(title, parent)
         self._mdi_area = mdi_area
@@ -117,7 +119,7 @@ class MdiViewMenu(QtWidgets.QMenu):
 class MainMdiArea(PopoutMdiArea):
     """Subclass of `PopoutMdiArea` for customization."""
 
-    def __init__(self, parent: t.Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setViewMode(QtWidgets.QMdiArea.SubWindowView)
         self.setFrameShape(QtWidgets.QFrame.StyledPanel)
@@ -204,7 +206,7 @@ class MainWindow(ApplicationFrame):
         japc: pyjapc.PyJapc,
         lsa: pjlsa.LSAClient,
         lsa_hooks: GeoffHooks,
-        model: t.Optional[LogConsoleModel] = None,
+        model: LogConsoleModel | None = None,
     ) -> None:
         super().__init__(use_timing_bar=True, use_rbac=True, use_screenshot=True)
         self.appVersion = version

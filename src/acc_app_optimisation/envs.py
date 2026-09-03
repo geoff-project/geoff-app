@@ -6,19 +6,16 @@
 
 """Functionality to search and load environments."""
 
+from __future__ import annotations
+
+import importlib.metadata
 import typing as t
 from logging import getLogger
 
 from cernml import coi
 from cernml.coi.registration import EnvSpec
 
-try:
-    import importlib.metadata as importlib_metadata
-except ImportError:
-    import importlib_metadata  # type: ignore[no-redef]
-
 if t.TYPE_CHECKING:
-    # pylint: disable = ungrouped-imports, unused-import, import-error
     from cernml.coi import cancellation
     from cernml.optimizers import Optimizer
     from pyjapc import PyJapc
@@ -26,7 +23,7 @@ if t.TYPE_CHECKING:
 
 LOG = getLogger(__name__)
 
-BUILTIN_ENVS: t.List[str] = [
+BUILTIN_ENVS: list[str] = [
     # "cern_awake_env.machine",
     # "cern_awake_env.simulation",
     # "cern_isolde_offline_env",
@@ -48,7 +45,7 @@ class Metadata:
     """
 
     def __init__(
-        self, metadata_holder: t.Union[coi.Problem, t.Type[coi.Problem], EnvSpec]
+        self, metadata_holder: coi.Problem | type[coi.Problem] | EnvSpec
     ) -> None:
         self._metadata = dict(coi.Problem.metadata)
         metadata = getattr(metadata_holder, "metadata", None)
@@ -56,7 +53,7 @@ class Metadata:
             # No metadata available, assume it's an EnvSpec and
             # `entry_point` is a `Problem` subclass.
             metadata_holder = t.cast(
-                t.Type[coi.Problem], getattr(metadata_holder, "entry_point", None)
+                type[coi.Problem], getattr(metadata_holder, "entry_point", None)
             )
             metadata = getattr(metadata_holder, "metadata", None)
             if metadata is None:
@@ -90,8 +87,8 @@ class Metadata:
 
 def iter_env_names(
     *,
-    machine: t.Optional[coi.Machine] = None,
-    superclass: t.Optional[t.Union[type, t.Tuple[type, ...]]] = None,
+    machine: coi.Machine | None = None,
+    superclass: type | tuple[type, ...] | None = None,
 ) -> t.Iterator[str]:
     """Return all environments specific to a given machine and use case."""
     assert machine is None or isinstance(machine, coi.Machine), machine
@@ -109,8 +106,8 @@ def iter_env_names(
 
 def make_env_by_name(
     name: str,
-    make_japc: t.Callable[[], "PyJapc"],
-    token: "cancellation.Token",
+    make_japc: t.Callable[[], PyJapc],
+    token: cancellation.Token,
 ) -> coi.Problem:
     """Instantiate the environment with the given name.
 
@@ -129,7 +126,7 @@ def make_env_by_name(
     """
     spec = coi.spec(name)
     metadata = Metadata(spec)
-    kwargs: t.Dict[str, t.Any] = {}
+    kwargs: dict[str, t.Any] = {"order_enforce": False}
     if metadata.needs_japc:
         kwargs["japc"] = make_japc()
     if "matplotlib_figures" in metadata.render_modes:
@@ -139,18 +136,19 @@ def make_env_by_name(
     return t.cast(coi.Problem, spec.make(**kwargs))
 
 
-def get_custom_optimizers(spec: EnvSpec) -> t.Mapping[str, "Optimizer"]:
+def get_custom_optimizers(spec: EnvSpec) -> t.Mapping[str, Optimizer]:
     """Return all custom optimizers provided for the environment.
 
     This takes all endpoints into account: both the interface on the
     environment itself and entry-points.
     """
-    optimizers: t.Dict[str, "Optimizer"] = {}
+    optimizers: dict[str, Optimizer] = {}
     if coi.is_custom_optimizer_provider_class(spec.entry_point):
         optimizers.update(spec.entry_point.get_optimizers())
-    entry_points = _get_entry_points(group="cernml.custom_optimizers", name=spec.id)
     duplicate_names = set()
-    for ep in entry_points:
+    for ep in importlib.metadata.entry_points(
+        group="cernml.custom_optimizers", name=spec.id
+    ):
         provider = ep.load()
         if issubclass(provider, coi.CustomOptimizerProvider):
             next_batch = provider.get_optimizers()
@@ -172,7 +170,7 @@ def get_custom_optimizers(spec: EnvSpec) -> t.Mapping[str, "Optimizer"]:
 
 def get_custom_policies(
     spec: EnvSpec,
-) -> t.Dict[str, t.Optional[coi.CustomPolicyProvider]]:
+) -> dict[str, coi.CustomPolicyProvider | None]:
     """Return all custom RL policies provided for the environment.
 
     This takes all endpoints into account: both the interface on the
@@ -188,18 +186,19 @@ def get_custom_policies(
     env itself. This is because the env is not instantiated yet at the
     time when this function runs.
     """
-    policies: t.Dict[str, t.Optional[coi.CustomPolicyProvider]] = {}
+    policies: dict[str, coi.CustomPolicyProvider | None] = {}
     env_class = spec.entry_point
     if isinstance(env_class, type) and issubclass(env_class, coi.CustomPolicyProvider):
         policies.update(
             dict.fromkeys(
-                t.cast(t.Type[coi.CustomPolicyProvider], env_class).get_policy_names(),
+                t.cast(type[coi.CustomPolicyProvider], env_class).get_policy_names(),
                 None,
             )
         )
-    entry_points = _get_entry_points(group="cernml.custom_policies", name=spec.id)
     duplicate_names = set()
-    for ep in entry_points:
+    for ep in importlib.metadata.entry_points(
+        group="cernml.custom_policies", name=spec.id
+    ):
         provider_class = ep.load()
         if not callable(provider_class):
             LOG.warning("cernml.custom_policies entry point must be callable: %s", ep)
@@ -223,14 +222,3 @@ def get_custom_policies(
             duplicate_names,
         )
     return policies
-
-
-def _get_entry_points(
-    *, group: str, name: str
-) -> t.Tuple[importlib_metadata.EntryPoint, ...]:
-    """Shim around old versions of `importlib.metadata.entry_points()`."""
-    all_entry_points = importlib_metadata.entry_points()
-    if hasattr(all_entry_points, "select"):
-        return tuple(all_entry_points.select(group=group, name=name))
-    # Deprecated API:
-    return tuple(ep for ep in all_entry_points.get(group, ()) if ep.name == name)  # type: ignore[attr-defined]

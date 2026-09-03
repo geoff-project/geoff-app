@@ -6,6 +6,8 @@
 
 """Provide :class:`DelayedComboBox`."""
 
+from __future__ import annotations
+
 import typing as t
 
 from PyQt5 import QtCore, QtWidgets
@@ -59,7 +61,7 @@ class DelayedComboBox(QtWidgets.QComboBox):
 
     def __init__(
         self,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
         interval: int = 100,
         **kwargs: t.Any,
     ) -> None:

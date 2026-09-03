@@ -6,6 +6,8 @@
 
 """Helpers to concisely create form widgets."""
 
+from __future__ import annotations
+
 import os
 import typing as t
 from pathlib import Path
@@ -17,7 +19,10 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from ..file_selector import FileSelector
 from . import _type_utils as _tu
 
-UnparsedDict = t.Dict[str, str]
+if t.TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, MutableMapping
+
+UnparsedDict = dict[str, str]
 
 
 def make_field_widget(field: Config.Field, values: UnparsedDict) -> QtWidgets.QWidget:
@@ -72,7 +77,7 @@ def _make_scalar_field_widget(
 
 
 def make_file_selector(
-    value: os.PathLike, choices: t.Optional[t.Iterable[str]]
+    value: os.PathLike, choices: Iterable[str] | None
 ) -> FileSelector:
     """Create a button that opens a file selection widget."""
     if value == Path():
@@ -89,7 +94,7 @@ def make_file_selector(
     return widget
 
 
-def make_combobox(initial: str, choices: t.Iterable[str]) -> QtWidgets.QComboBox:
+def make_combobox(initial: str, choices: Iterable[str]) -> QtWidgets.QComboBox:
     """Create a combo box."""
     widget = QtWidgets.QComboBox()
     widget.addItems(choices)
@@ -110,7 +115,7 @@ def make_lineedit(value: t.Any) -> QtWidgets.QLineEdit:
 
 
 def make_double_spinbox(
-    value: float, range_: t.Tuple[float, float]
+    value: float, range_: tuple[float, float]
 ) -> QtWidgets.QDoubleSpinBox:
     """Create either an integer or a floating-point spin box."""
     low, high = range_
@@ -123,7 +128,7 @@ def make_double_spinbox(
     return widget
 
 
-def make_int_spinbox(value: int, range_: t.Tuple[int, int]) -> QtWidgets.QSpinBox:
+def make_int_spinbox(value: int, range_: tuple[int, int]) -> QtWidgets.QSpinBox:
     """Create either an integer or a floating-point spin box."""
     # Ensure that the range limits are valid integers.
     low, high = range_
@@ -148,7 +153,7 @@ K = t.TypeVar("K")  # pylint: disable=invalid-name
 V = t.TypeVar("V")  # pylint: disable=invalid-name
 
 
-def itemsetter(mapping: t.MutableMapping[K, V], key: K) -> t.Callable[[V], None]:
+def itemsetter(mapping: MutableMapping[K, V], key: K) -> Callable[[V], None]:
     """Return a callable that takes ``value`` and runs ``mapping[key] = value``."""
 
     def _setter(value: V) -> None:
@@ -160,7 +165,7 @@ def itemsetter(mapping: t.MutableMapping[K, V], key: K) -> t.Callable[[V], None]
     return _setter
 
 
-def ensure_config_dir() -> t.Optional[Path]:
+def ensure_config_dir() -> Path | None:
     """Find/Create the directory for application configuration files.
 
     This uses the first configuration directory in the list of known

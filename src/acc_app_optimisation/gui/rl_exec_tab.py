@@ -26,7 +26,7 @@ from .plot_manager import PlotManager
 from .sectioned_combo_box import SectionedComboBox
 
 if t.TYPE_CHECKING:
-    # pylint: disable=import-error, unused-import, ungrouped-imports
+    from collections.abc import Iterator
     from traceback import TracebackException
 
     from gym.envs.registration import EnvSpec
@@ -38,7 +38,7 @@ LOG = getLogger(__name__)
 class CreatingEnvDialog(QtWidgets.QDialog):
     """A button-less dialog that tells the user to wait."""
 
-    def __init__(self, parent: t.Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(
@@ -49,7 +49,7 @@ class CreatingEnvDialog(QtWidgets.QDialog):
 class RlExecTab(QtWidgets.QWidget):
     def __init__(
         self,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
         *,
         lsa_hooks: _hooks.GeoffHooks,
         plot_manager: PlotManager,
@@ -59,7 +59,7 @@ class RlExecTab(QtWidgets.QWidget):
         # Set up internal attributes.
         self._machine = coi.Machine.NO_MACHINE
         self._exec_builder = rl.ExecJobBuilder()
-        self._current_exec_job: t.Optional[rl.ExecJob] = None
+        self._current_exec_job: rl.ExecJob | None = None
         self._plot_manager = plot_manager
         self._lsa_hooks = lsa_hooks
         # Bind the job factories signals to the outside world.
@@ -103,7 +103,7 @@ class RlExecTab(QtWidgets.QWidget):
         self.algo_file_selector.setMimeTypeFilters(
             ["application/zip", "application/octet-stream"]
         )
-        self._custom_algorithms: dict[str, t.Optional[coi.CustomPolicyProvider]] = {}
+        self._custom_algorithms: dict[str, coi.CustomPolicyProvider | None] = {}
         self.algo_file_selector.fileChanged.connect(self._on_model_file_changed)
         separator = QtWidgets.QFrame()
         separator.setFrameStyle(QtWidgets.QFrame.HLine | QtWidgets.QFrame.Sunken)
@@ -142,7 +142,7 @@ class RlExecTab(QtWidgets.QWidget):
         self.setMachine(self._machine)
 
     @contextlib.contextmanager
-    def create_lsa_context(self, japc: PyJapc) -> t.Iterator[None]:
+    def create_lsa_context(self, japc: PyJapc) -> Iterator[None]:
         assert self._exec_builder.japc is None, "nested LSA context"
         self._exec_builder.japc = japc
         try:
@@ -166,7 +166,7 @@ class RlExecTab(QtWidgets.QWidget):
             )
             return self._exec_builder.make_env()
         except:  # noqa: E722
-            LOG.error("aborted initialization", exc_info=True)
+            LOG.exception("aborted initialization")
             current_exception_dialog(
                 title="RL run",
                 text="The environment could not be initialized due to an exception",
@@ -276,7 +276,7 @@ class RlExecTab(QtWidgets.QWidget):
             # ExecJobBuilder does not run user code.
             self._current_exec_job = self._exec_builder.build_job()
         except:  # noqa: E722
-            LOG.error("aborted initialization", exc_info=True)
+            LOG.exception("aborted initialization")
             current_exception_dialog(
                 title="RL run",
                 text="The environment could not be initialized due to an exception",

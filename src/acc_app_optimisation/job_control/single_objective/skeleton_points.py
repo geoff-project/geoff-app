@@ -6,13 +6,15 @@
 
 """Handling of skeleton points for FunctionOptimizable."""
 
+from __future__ import annotations
+
 import typing as t
 
 from cernml.coi import FunctionOptimizable
 
 from ...utils.coerce_float import coerce_float_tuple
 
-SkeletonPoints = t.NewType("SkeletonPoints", t.Tuple[float, ...])
+SkeletonPoints = t.NewType("SkeletonPoints", tuple[float, ...])
 """Helper to ensure we don't forget to call `gather_skeleton_points()`."""
 
 
@@ -21,7 +23,7 @@ class NoSkeletonPoints(Exception):
 
 
 def gather_skeleton_points(
-    opt: FunctionOptimizable, user_selection: t.Tuple[float, ...]
+    opt: FunctionOptimizable, user_selection: tuple[float, ...]
 ) -> SkeletonPoints:
     """Unify the skeleton points to use.
 

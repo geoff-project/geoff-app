@@ -17,12 +17,7 @@ from cernml.coi import Configurable, FunctionOptimizable, Problem, SingleOptimiz
 from gymnasium import Env
 
 if t.TYPE_CHECKING:  # pragma: no cover
-    import sys
-
-    if sys.version_info >= (3, 10):
-        from typing import TypeGuard
-    else:
-        from typing_extensions import TypeGuard
+    from typing import TypeGuard
 
 __all__ = [
     "AnyOptimizable",
@@ -37,7 +32,7 @@ __all__ = [
 ]
 
 
-AnyOptimizable = t.Union[SingleOptimizable, FunctionOptimizable]
+AnyOptimizable: t.TypeAlias = SingleOptimizable | FunctionOptimizable
 
 
 def is_single_optimizable(problem: Problem) -> TypeGuard[SingleOptimizable]:

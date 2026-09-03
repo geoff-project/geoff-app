@@ -6,14 +6,20 @@
 
 """Provide the context manager `disabled_updates()."""
 
+from __future__ import annotations
+
+import typing as t
 from contextlib import contextmanager
-from typing import Iterator, TypeVar
 
 from PyQt5.QtWidgets import QWidget
 
+if t.TYPE_CHECKING:
+    from collections.abc import Iterator
+
 __all__ = ["disabled_updates"]
 
-W = TypeVar("W", bound=QWidget)
+
+W = t.TypeVar("W", bound=QWidget)
 
 
 @contextmanager

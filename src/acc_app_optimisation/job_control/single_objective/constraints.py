@@ -4,12 +4,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
+from __future__ import annotations
+
 import typing as t
 
 import numpy as np
 from scipy.optimize import LinearConstraint, NonlinearConstraint
 
-Constraint = t.Union[LinearConstraint, NonlinearConstraint]
+Constraint: t.TypeAlias = LinearConstraint | NonlinearConstraint
 
 
 class CachedNonlinearConstraint(NonlinearConstraint):
@@ -24,7 +26,7 @@ class CachedNonlinearConstraint(NonlinearConstraint):
     """
 
     def __init__(self, constraint: NonlinearConstraint) -> None:
-        self.cache: t.Dict = {}
+        self.cache: dict = {}
 
         def fun(params: t.Any) -> t.Any:
             key = tuple(params)
@@ -45,7 +47,7 @@ class CachedNonlinearConstraint(NonlinearConstraint):
         )
 
     @classmethod
-    def from_any_constraint(cls, constraint: Constraint) -> "CachedNonlinearConstraint":
+    def from_any_constraint(cls, constraint: Constraint) -> CachedNonlinearConstraint:
         """Convert any kind of SciPy constraint into this type."""
         if isinstance(constraint, LinearConstraint):
             constraint = convert_linear_constraint(constraint)

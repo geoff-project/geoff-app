@@ -24,7 +24,6 @@ from PyQt5 import QtWidgets
 from . import foreign_imports, logging_setup
 
 if t.TYPE_CHECKING:
-    # pylint: disable = unused-import, ungrouped-imports
     import os
 
     from acc_app_optimisation.gui.excdialog import ExceptionQueue
@@ -32,7 +31,7 @@ if t.TYPE_CHECKING:
 
 
 def init_logging(
-    log_to_file: bool, filename: t.Union[None, str, os.PathLike]
+    log_to_file: bool, filename: str | os.PathLike | None
 ) -> LogConsoleModel:
     """Configure the `logging` module."""
     if log_to_file:
@@ -73,19 +72,19 @@ def import_all(
     for path in paths:
         try:
             foreign_imports.import_from_path(path)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:  # noqa: BLE001
             errors.append(exc, message_template.format(kind=plugin_kind))
             if not keep_going:
                 return
     # Tricky ordering: foreign imports may override builtins.
     plugin_kind = "built-in"
     if builtins:
-        from acc_app_optimisation.envs import BUILTIN_ENVS
+        from .envs import BUILTIN_ENVS
 
         for env in BUILTIN_ENVS:
             try:
                 importlib.import_module(env)
-            except Exception as exc:  # pylint: disable=broad-exception-caught
+            except Exception as exc:  # noqa: BLE001
                 errors.append(exc, message_template.format(kind=plugin_kind))
                 if not keep_going:
                     return
@@ -243,7 +242,7 @@ def main(argv: list) -> int:
                         builtins=args.builtins,
                         keep_going=args.keep_going,
                     )
-                except Exception as exc:  # pylint: disable=broad-except
+                except Exception as exc:  # noqa: BLE001
                     errors.append(exc, "not all plugins could be loaded")
                 # Do this *after* LSA!
                 japc = selection.get_japc(no_set=args.japc_no_set)

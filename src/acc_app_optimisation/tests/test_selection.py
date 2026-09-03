@@ -75,7 +75,7 @@ def test_server_ctf_is_not_usable() -> None:
         InitialSelection(None, "SPS.USER.ALL", "ctf")
 
 
-def _flatten_groups(*groups: t.Union[str, t.Set[str]]) -> t.Iterator[t.Tuple[str, ...]]:
+def _flatten_groups(*groups: str | set[str]) -> t.Iterator[tuple[str, ...]]:
     """Flatten the sets in `GROUPS`.
 
     Example:
@@ -106,9 +106,9 @@ def _flatten_groups(*groups: t.Union[str, t.Set[str]]) -> t.Iterator[t.Tuple[str
 
 @pytest.mark.parametrize(("machines", "users", "lsa_servers"), GROUPS)
 def test_coherent_results(
-    machines: t.Union[str, t.Set[str]],
-    users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> None:
     for machine, user, lsa_server in _flatten_groups(machines, users, lsa_servers):
         selection = InitialSelection(machine, user, lsa_server)
@@ -117,15 +117,15 @@ def test_coherent_results(
         assert selection.lsa_server == lsa_server
 
 
-def _matches_str_or_set(result: str, expected: t.Union[str, t.Set[str]]) -> bool:
+def _matches_str_or_set(result: str, expected: str | set[str]) -> bool:
     return (result == expected) if isinstance(expected, str) else (result in expected)
 
 
 @pytest.mark.parametrize(("machines", "_users", "lsa_servers"), GROUPS)
 def test_only_machine_passed(
-    machines: t.Union[str, t.Set[str]],
-    _users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    _users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> None:
     for (machine,) in _flatten_groups(machines):
         selection = InitialSelection(machine, None, None)
@@ -136,9 +136,9 @@ def test_only_machine_passed(
 
 @pytest.mark.parametrize(("machines", "users", "lsa_servers"), GROUPS)
 def test_only_user_passed(
-    machines: t.Union[str, t.Set[str]],
-    users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> None:
     assert isinstance(users, str)
     user = users
@@ -154,9 +154,9 @@ def test_only_user_passed(
 
 @pytest.mark.parametrize(("machines", "_users", "lsa_servers"), GROUPS)
 def test_only_lsa_server_passed(
-    machines: t.Union[str, t.Set[str]],
-    _users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    _users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> None:
     for (lsa_server,) in _flatten_groups(lsa_servers):
         selection = InitialSelection(None, None, lsa_server)
@@ -166,9 +166,9 @@ def test_only_lsa_server_passed(
 
 
 def _group_compatible(
-    machines: t.Union[str, t.Set[str]],
-    users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> bool:
     """Return if a mismatched group exceptionally passes.
 
@@ -204,9 +204,9 @@ def _group_compatible(
 
 @pytest.mark.parametrize(("machines", "users", "lsa_servers"), ALL_MISMATCHED_GROUPS)
 def test_mismatched_args_fail(
-    machines: t.Union[str, t.Set[str]],
-    users: t.Union[str, t.Set[str]],
-    lsa_servers: t.Union[str, t.Set[str]],
+    machines: str | set[str],
+    users: str | set[str],
+    lsa_servers: str | set[str],
 ) -> None:
     if _group_compatible(machines, users, lsa_servers):
         for machine, user, lsa_server in _flatten_groups(machines, users, lsa_servers):

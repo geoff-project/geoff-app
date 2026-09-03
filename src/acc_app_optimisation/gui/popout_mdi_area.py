@@ -8,6 +8,8 @@
 
 """Provide the `PopoutMdiArea` class."""
 
+from __future__ import annotations
+
 import typing as t
 
 from PyQt5 import QtGui, QtWidgets
@@ -19,7 +21,7 @@ class PopoutSubwindow(QtWidgets.QMdiSubWindow):
 
     def __init__(
         self,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
         flags: Qt.WindowFlags = Qt.WindowFlags(),  # noqa: B008
         **kwargs: t.Any,
     ) -> None:
@@ -90,13 +92,13 @@ class PopinWindow(QtWidgets.QWidget):
         if mdi:
             mdi.removeSubWindow(subwindow)
         self._subwindow = subwindow
-        self._mdi: t.Optional[QtWidgets.QMdiArea] = mdi
+        self._mdi: QtWidgets.QMdiArea | None = mdi
 
-    def mdiArea(self) -> t.Optional[QtWidgets.QMdiArea]:
+    def mdiArea(self) -> QtWidgets.QMdiArea | None:
         """Return the MDI area that this window will return to."""
         return self._mdi
 
-    def setMdiArea(self, mdi: t.Optional[QtWidgets.QMdiArea]) -> None:
+    def setMdiArea(self, mdi: QtWidgets.QMdiArea | None) -> None:
         """Set the MDI area that this window will return to.
 
         If set to None, this window will not return anywhere. Closing it
@@ -116,12 +118,12 @@ class PopinWindow(QtWidgets.QWidget):
                 self._subwindow.close()
         event.accept()
 
-    def widget(self) -> t.Optional[QtWidgets.QWidget]:
+    def widget(self) -> QtWidgets.QWidget | None:
         """Return the inner widget managed by this window."""
         item = self.layout().itemAt(0)
         return None if item is None else item.widget()
 
-    def setWidget(self, widget: t.Optional[QtWidgets.QWidget]) -> None:
+    def setWidget(self, widget: QtWidgets.QWidget | None) -> None:
         """Replace the inner widget with a given one.
 
         Passing None removes the inner widget. If there already is an
@@ -154,7 +156,7 @@ class PopoutMdiArea(QtWidgets.QMdiArea):
     def addSubWindow(
         self,
         widget: QtWidgets.QWidget,
-        flags: t.Union[Qt.WindowFlags, Qt.WindowType] = Qt.WindowFlags(),  # noqa: B008
+        flags: Qt.WindowFlags | Qt.WindowType = Qt.WindowFlags(),  # noqa: B008
     ) -> PopoutSubwindow:
         """Add `widget` as a new subwindow to the MDI area.
 

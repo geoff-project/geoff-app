@@ -4,33 +4,33 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
+from __future__ import annotations
+
 import typing as t
 from pathlib import Path
 
 import stable_baselines3 as sb3
 from cernml import coi
-
-# from cernml.svd import SvdOptimizer
 from stable_baselines3.common.base_class import BaseAlgorithm
 
-# BaseAlgorithm.register(SvdOptimizer)
+if t.TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class GenericAgentFactory(coi.CustomPolicyProvider):
-    ALGORITHMS: t.Final[t.Mapping[str, t.Type["BaseAlgorithm"]]] = {
+    ALGORITHMS: t.Final[Mapping[str, type[BaseAlgorithm]]] = {
         "A2C": sb3.A2C,
         "DDPG": sb3.SAC,
         "PPO": sb3.PPO,
         "SAC": sb3.SAC,
-        # "SVD": t.cast(t.Type["BaseAlgorithm"], SvdOptimizer),
         "TD3": sb3.TD3,
     }
 
     def __init__(self) -> None:
-        self.file_path: t.Optional[Path] = None
+        self.file_path: Path | None = None
 
     @classmethod
-    def get_policy_names(cls) -> t.List[str]:
+    def get_policy_names(cls) -> list[str]:
         return list(cls.ALGORITHMS)
 
     def load_policy(self, name: str) -> coi.Policy:

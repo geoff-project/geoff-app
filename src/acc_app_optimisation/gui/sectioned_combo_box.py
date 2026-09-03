@@ -6,15 +6,9 @@
 
 """Provide :class:`SectionedComboBox`."""
 
-import sys
 import typing as t
 
 from PyQt5 import QtCore, QtGui, QtWidgets
-
-if sys.version_info < (3, 11):
-    from typing_extensions import Self
-else:
-    from typing import Self
 
 
 class TitleItem(QtGui.QStandardItem):
@@ -35,7 +29,7 @@ class TitleItem(QtGui.QStandardItem):
     @t.overload
     def __init__(self, rows: int, columns: int = ...) -> None: ...
     @t.overload
-    def __init__(self, other: Self) -> None: ...
+    def __init__(self, other: t.Self) -> None: ...
     def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
         super().__init__(*args, **kwargs)
         self.setData(True, self.TitleItemRole)

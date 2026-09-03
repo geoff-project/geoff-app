@@ -28,7 +28,7 @@ repos:
   - id: trailing-whitespace
 
 - repo: https://gitlab.cern.ch/pre-commit-hook-mirrors/astral-sh/ruff-pre-commit
-  rev: v0.15.20
+  rev: v0.16.4
   hooks:
     - id: ruff-format
     - id: ruff-check
@@ -40,7 +40,7 @@ repos:
     - id: reuse
 
 - repo: https://gitlab.cern.ch/pre-commit-hook-mirrors/pre-commit/mirrors-mypy
-  rev: v2.1.0
+  rev: v2.1.0  # librt>=0.12 is broken on CERN platforms.
   hooks:
   - id: mypy
     additional_dependencies:

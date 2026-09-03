@@ -4,6 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
+from __future__ import annotations
+
 import traceback
 import typing as t
 from dataclasses import dataclass
@@ -22,6 +24,9 @@ from ...utils.typecheck import AnyOptimizable
 from ..base import BenignCancelledError, Job, catching_exceptions
 from . import constraints
 from .skeleton_points import SkeletonPoints
+
+if t.TYPE_CHECKING:
+    from collections.abc import Iterable
 
 LOG = getLogger(__name__)
 
@@ -56,9 +61,9 @@ class PreOptimizationMetadata:
 
     problem_id: str
     objective_name: str
-    param_names: t.Tuple[str, ...]
-    constraint_names: t.Tuple[str, ...]
-    max_function_evaluations: t.Optional[int]
+    param_names: tuple[str, ...]
+    constraint_names: tuple[str, ...]
+    max_function_evaluations: int | None
 
 
 @dataclass(frozen=True)
@@ -135,7 +140,7 @@ class OptJob(Job):
     `FunctionOptimizableJob`.
     """
 
-    wrapped_constraints: t.List[constraints.CachedNonlinearConstraint]
+    wrapped_constraints: list[constraints.CachedNonlinearConstraint]
     problem: AnyOptimizable
 
     def __init__(
@@ -154,15 +159,15 @@ class OptJob(Job):
             for c in problem.constraints
         ]
         self._signals = signals
-        self.objectives_log: t.List[float] = []
-        self.actions_log: t.List[np.ndarray] = []
-        self.constraints_log: t.List[np.ndarray] = []
+        self.objectives_log: list[float] = []
+        self.actions_log: list[np.ndarray] = []
+        self.constraints_log: list[np.ndarray] = []
 
     @property
     def optimizer_id(self) -> str:
         """The name of the optimization algorithm."""
         optimizer = self.optimizer
-        spec: t.Optional[opt.OptimizerSpec] = getattr(optimizer, "spec", None)
+        spec: opt.OptimizerSpec | None = getattr(optimizer, "spec", None)
         if spec:
             return spec.name
         return _get_any_obj_repr(optimizer)
@@ -171,7 +176,7 @@ class OptJob(Job):
     def problem_id(self) -> str:
         """The name of the optimization problem."""
         problem = self.problem.unwrapped
-        spec: t.Optional[gym.envs.registration.EnvSpec] = getattr(problem, "spec", None)
+        spec: gym.envs.registration.EnvSpec | None = getattr(problem, "spec", None)
         if spec:
             return spec.id
         return _get_any_obj_repr(problem)
@@ -192,10 +197,10 @@ class OptJob(Job):
         """Evaluate the problem at x_i for single optimizable and x_0 for function optimizable."""
         raise NotImplementedError
 
-    def get_param_names(self) -> t.Tuple[str, ...]:
+    def get_param_names(self) -> tuple[str, ...]:
         raise NotImplementedError
 
-    def get_constraint_names(self) -> t.Tuple[str, ...]:
+    def get_constraint_names(self) -> tuple[str, ...]:
         raise NotImplementedError
 
     def get_objective_name(self) -> str:
@@ -372,7 +377,7 @@ class SingleOptimizableJob(OptJob):
         optimum = solve(self._env_callback, self.x_i.copy())
         self._env_callback(optimum.x, final_step=True)
 
-    def get_param_names(self) -> t.Tuple[str, ...]:
+    def get_param_names(self) -> tuple[str, ...]:
         """Read the problem's parameter names or supply defaults.
 
         Whereas ``problem.param_names`` may be an empty sequence, the
@@ -382,7 +387,7 @@ class SingleOptimizableJob(OptJob):
         indices = range(1, 1 + len(self.x_i))
         return tuple(self.problem.param_names) or tuple(f"Actor {i}" for i in indices)
 
-    def get_constraint_names(self) -> t.Tuple[str, ...]:
+    def get_constraint_names(self) -> tuple[str, ...]:
         """Read the problem's constraint names or supply defaults.
 
         Whereas ``problem.constraint_names`` may be an empty sequence,
@@ -428,7 +433,7 @@ class FunctionOptimizableJob(OptJob):
             except BadInitialPoint:
                 LOG.warning("t=%g ms, x0=%r", point, unvalidated_x0)
                 raise
-        self._current_point: t.Optional[float] = None
+        self._current_point: float | None = None
 
     def reset(self) -> None:
         with catching_exceptions(
@@ -507,7 +512,7 @@ class FunctionOptimizableJob(OptJob):
             optimum = solve(self._env_callback, x_0.copy())
             self._env_callback(optimum.x, final_step=True)
 
-    def get_param_names(self) -> t.Tuple[str, ...]:
+    def get_param_names(self) -> tuple[str, ...]:
         """Read the problem's parameter names or supply defaults.
 
         Whereas ``problem.get_param_function_names()`` may return an
@@ -520,7 +525,7 @@ class FunctionOptimizableJob(OptJob):
             f"Actor {i}" for i in indices
         )
 
-    def get_constraint_names(self) -> t.Tuple[str, ...]:
+    def get_constraint_names(self) -> tuple[str, ...]:
         """Read the problem's constraint names or supply defaults.
 
         Whereas ``problem.constraint_names`` may be an empty sequence,
@@ -572,7 +577,7 @@ def validate_xi(array: np.ndarray) -> np.ndarray:
     return array
 
 
-def all_into_flat_array(values: t.Iterable[t.Union[float, np.ndarray]]) -> np.ndarray:
+def all_into_flat_array(values: Iterable[float | np.ndarray]) -> np.ndarray:
     """Dump arrays, scalars, etc. into a flat NumPy array."""
     flat_arrays = [np.ravel(np.asanyarray(value)) for value in values]
     return np.concatenate(flat_arrays) if flat_arrays else np.array([])
@@ -580,7 +585,7 @@ def all_into_flat_array(values: t.Iterable[t.Union[float, np.ndarray]]) -> np.nd
 
 def _get_any_obj_repr(obj: t.Any) -> str:
     class_ = type(obj)
-    name: t.Optional[str] = getattr(obj, "__qualname__", None)
+    name: str | None = getattr(obj, "__qualname__", None)
     name = name or getattr(class_, "__name__", None)
     if not name:
         return repr(obj)
@@ -588,7 +593,7 @@ def _get_any_obj_repr(obj: t.Any) -> str:
     return f"{module}.{name}"
 
 
-def _guess_maxfevs(optimizer: opt.Optimizer) -> t.Optional[int]:
+def _guess_maxfevs(optimizer: opt.Optimizer) -> int | None:
     for attr in ["maxfun", "max_calls", "n_calls", "total_timesteps"]:
         maxfevs = getattr(optimizer, attr, None)
         if maxfevs is not None:

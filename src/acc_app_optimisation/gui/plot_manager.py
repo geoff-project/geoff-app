@@ -6,6 +6,8 @@
 
 """Provide the `PlotManager` class."""
 
+from __future__ import annotations
+
 import logging
 import typing as t
 
@@ -22,6 +24,9 @@ from PyQt5.QtCore import Qt
 from ..utils.bounded import Bounded, BoundedArray
 from .popout_mdi_area import PopinWindow, PopoutMdiArea
 
+if t.TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
+
 LOG = logging.getLogger(__name__)
 
 
@@ -30,23 +35,23 @@ ColorStrRgb: t.TypeAlias = t.Annotated[str, "RGB"]
 ColorStrRgba: t.TypeAlias = t.Annotated[str, "RRGGBB"]
 ColorStrRrggbb: t.TypeAlias = t.Annotated[str, "RGBA"]
 ColorStrRrggbbaa: t.TypeAlias = t.Annotated[str, "RRGGBBAA"]
-ColorSpec = t.Union[
-    ColorStrName,
-    ColorStrRgb,
-    ColorStrRgba,
-    ColorStrRrggbb,
-    ColorStrRrggbbaa,
-    int,  # see `pyqtgraph.intColor()`
-    t.Tuple[int, int],  # see `pyqtgraph.intColor()`
-    t.Tuple[int, int, int],  # R, G, B; integers 0-255
-    t.Tuple[int, int, int, int],  # R, G, B, A; integers 0-255
-    QtGui.QColor,
-]
+ColorSpec = (
+    ColorStrName
+    | ColorStrRgb
+    | ColorStrRgba
+    | ColorStrRrggbb
+    | ColorStrRrggbbaa
+    | int  # see `pyqtgraph.intColor()`
+    | tuple[int, int]  # see `pyqtgraph.intColor()`
+    | tuple[int, int, int]  # R, G, B; integers 0-255
+    | tuple[int, int, int, int]  # R, G, B, A; integers 0-255
+    | QtGui.QColor
+)
 
 
 def _add_items_to_plot(
-    curves: t.Iterable[pyqtgraph.PlotDataItem],
-    plot: t.Union[pyqtgraph.PlotItem, pyqtgraph.PlotWidget],
+    curves: Iterable[pyqtgraph.PlotDataItem],
+    plot: pyqtgraph.PlotItem | pyqtgraph.PlotWidget,
 ) -> None:
     """Convenience function to add multiple items to a plot."""
     for curve in curves:
@@ -83,7 +88,7 @@ class PlotManager:
         self._objective_plot.setTitle("Objective function")
         self._objective_plot.setLabels(bottom="Step", left="Cost (norm. u.)")
         self._objective_plot.showGrid(x=True, y=True)
-        self._constraint_names: t.Tuple[str, ...] = ()
+        self._constraint_names: tuple[str, ...] = ()
         self._constraints_plot = _make_plot_widget_with_margins()
         self._constraints_plot.setTitle("Constraints")
         self._constraints_plot.setLabels(bottom="Step", left="Constraint (a. u.)")
@@ -102,7 +107,7 @@ class PlotManager:
             reward_episode_length_widget
         )
 
-        self._actor_names: t.Tuple[str, ...] = ()
+        self._actor_names: tuple[str, ...] = ()
         self._actors_plot = _make_plot_widget_with_margins()
         self._actors_plot.setWindowTitle("Actors")
         self._actors_plot.setLabels(bottom="Step", left="Actor values (norm. u.)")
@@ -129,14 +134,14 @@ class PlotManager:
             reward_episode_length_widget
         )
 
-        self._mpl_canvases: t.List[FigureCanvas] = []
+        self._mpl_canvases: list[FigureCanvas] = []
         # Running ID to prevent giving out the same title to two
         # different unnamed figures.
         self._canvas_id = 0
 
     def get_default_subwindows(
         self,
-    ) -> t.Tuple[
+    ) -> tuple[
         QtWidgets.QMdiSubWindow, QtWidgets.QMdiSubWindow, QtWidgets.QMdiSubWindow
     ]:
         """Return the three default subwindows: objective/constraints, actors, and RL training.
@@ -167,7 +172,7 @@ class PlotManager:
             for canvas in self._mpl_canvases:
                 canvas.draw_idle()
 
-    def iter_mpl_figures(self) -> t.Iterator[Figure]:
+    def iter_mpl_figures(self) -> Iterator[Figure]:
         """Return the list of Matplotlib figures already being managed."""
         return (canvas.figure for canvas in self._mpl_canvases)
 
@@ -245,7 +250,7 @@ class PlotManager:
         # IDs again.
         self._canvas_id = 0
 
-    def _clear_mpl_figures_except(self, figures: t.Iterable[Figure]) -> None:
+    def _clear_mpl_figures_except(self, figures: Iterable[Figure]) -> None:
         """Remove all canvases except those whose figures are passed."""
         figures = frozenset(figures)
         remaining_canvases = []
@@ -336,7 +341,7 @@ class PlotManager:
             constraint.lower.setData(xlist, np.ones_like(values) * lower_value)
             constraint.upper.setData(xlist, np.ones_like(values) * upper_value)
 
-    def set_reward_curve_data(self, reward_lists: t.List[t.List[float]]) -> None:
+    def set_reward_curve_data(self, reward_lists: list[list[float]]) -> None:
         reward_curve = self._reward_curve()
         episode_length_curve = self._episode_length_curve()
         xlist = np.arange(0, len(reward_lists))
@@ -351,8 +356,8 @@ class PlotManager:
         self,
         *,
         objective_name: str,
-        actor_names: t.Tuple[str, ...],
-        constraint_names: t.Tuple[str, ...],
+        actor_names: tuple[str, ...],
+        constraint_names: tuple[str, ...],
     ) -> None:
         self._objective_plot.clear()
         self._actors_plot.clear()
@@ -373,7 +378,7 @@ class PlotManager:
             self._objective_plot.addItem(objective_curve)
         return objective_curve
 
-    def _actors_curves(self, num: int) -> t.Iterable[pyqtgraph.PlotDataItem]:
+    def _actors_curves(self, num: int) -> Iterable[pyqtgraph.PlotDataItem]:
         """The curves inside `self._actor_curves`.
 
         If there are not exactly `num` curves in the actor plot, all
@@ -393,7 +398,7 @@ class PlotManager:
 
     def _constraints_curves(
         self, num: int
-    ) -> t.Iterable[Bounded[pyqtgraph.PlotDataItem]]:
+    ) -> Iterable[Bounded[pyqtgraph.PlotDataItem]]:
         """The curves inside `self._constraints_curves`.
 
         If there are not exactly `num` bounded curves in the constraints
@@ -457,8 +462,8 @@ class PlotManager:
 def _make_curve_with_bounds(
     color: ColorSpec,
     name: str,
-    layer: t.Optional[str],
-    symbol: t.Optional[str] = None,
+    layer: str | None,
+    symbol: str | None = None,
 ) -> Bounded[pyqtgraph.PlotDataItem]:
     """Create three curves; one with a solid-line, two with a dashed-line pen.
 
@@ -479,7 +484,7 @@ def _make_curve_with_bounds(
     )
 
 
-def _iter_colored_layers(count: int) -> t.Iterator[t.Tuple[ColorSpec, t.Optional[str]]]:
+def _iter_colored_layers(count: int) -> Iterator[tuple[ColorSpec, str | None]]:
     """Return an iterator over colors and layer names.
 
     The iterator's first layer always is `None`, meaning that the main

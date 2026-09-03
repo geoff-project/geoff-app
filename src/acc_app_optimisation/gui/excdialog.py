@@ -6,13 +6,19 @@
 
 """Provide a dialog for configuring optimization problems."""
 
+from __future__ import annotations
+
 import logging
 import sys
 import typing as t
+from collections import deque
 from traceback import TracebackException
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
+
+if t.TYPE_CHECKING:
+    from collections.abc import Iterator
 
 __all__ = [
     "ExceptionQueue",
@@ -25,21 +31,21 @@ class ExceptionQueue:
     """A queue to swallow exceptions during initialization and show them later."""
 
     def __init__(self, title: str) -> None:
-        self._queue: t.Deque[t.Tuple[str, TracebackException]] = t.Deque()
+        self._queue: deque[tuple[str, TracebackException]] = deque()
         self._title = title
 
     def append(
         self,
         exception: BaseException,
         text: str,
-        logger: t.Optional[logging.Logger] = logging.root,
+        logger: logging.Logger | None = logging.root,
     ) -> None:
         """Append an exception to the queue for later display."""
         if logger:
             logger.error(text, exc_info=exception)
         self._queue.append((text, TracebackException.from_exception(exception)))
 
-    def show_all(self, parent: t.Optional[QtWidgets.QWidget] = None) -> None:
+    def show_all(self, parent: QtWidgets.QWidget | None = None) -> None:
         """Show all exceptions as a series of dialogs."""
         if not self._queue:
             return
@@ -52,10 +58,10 @@ class ExceptionQueue:
 
 
 def exception_dialog(
-    exception: t.Union[Exception, TracebackException],
+    exception: Exception | TracebackException,
     title: str,
     text: str,
-    parent: t.Optional[QtWidgets.QWidget] = None,
+    parent: QtWidgets.QWidget | None = None,
 ) -> QtWidgets.QMessageBox:
     """Qt dialog that displays an exception and its traceback.
 
@@ -85,7 +91,7 @@ def exception_dialog(
 
 
 def current_exception_dialog(
-    title: str, text: str, parent: t.Optional[QtWidgets.QWidget] = None
+    title: str, text: str, parent: QtWidgets.QWidget | None = None
 ) -> QtWidgets.QMessageBox:
     """Qt dialog that displays the current exception and its traceback.
 
@@ -132,24 +138,21 @@ class _ExceptionMessageBox(QtWidgets.QMessageBox):
         icon: QtWidgets.QMessageBox.Icon,
         title: str,
         text: str,
-        buttons: t.Union[
-            QtWidgets.QMessageBox.StandardButtons,
-            QtWidgets.QMessageBox.StandardButton,
-        ] = QtWidgets.QMessageBox.NoButton,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        buttons: (
+            QtWidgets.QMessageBox.StandardButtons | QtWidgets.QMessageBox.StandardButton
+        ) = QtWidgets.QMessageBox.NoButton,
+        parent: QtWidgets.QWidget | None = None,
         flags: Qt.WindowFlags = Qt.Dialog | Qt.MSWindowsFixedSizeDialogHint,
-        keywords: t.Tuple[str, ...] = (),
+        keywords: tuple[str, ...] = (),
     ) -> None:
         super().__init__(icon, title, text, buttons, parent, flags)
         self._max_size = self.maximumSize()
         self._keywords = keywords
-        self._highlighter: t.Optional[QtGui.QSyntaxHighlighter] = None
+        self._highlighter: QtGui.QSyntaxHighlighter | None = None
 
     def setDetailedText(self, text: str) -> None:
         super().setDetailedText(text)
-        edit = t.cast(
-            t.Optional[QtWidgets.QTextEdit], self.findChild(QtWidgets.QTextEdit)
-        )
+        edit = t.cast(QtWidgets.QTextEdit | None, self.findChild(QtWidgets.QTextEdit))
         if edit:
             edit.setMaximumSize(self._max_size)
             edit.setFont(_find_monospace_font())
@@ -166,7 +169,7 @@ class _TracebackHighlighter(QtGui.QSyntaxHighlighter):
 
     # pylint: disable = invalid-name
 
-    def __init__(self, keywords: t.Tuple[str, ...], parent: QtCore.QObject) -> None:
+    def __init__(self, keywords: tuple[str, ...], parent: QtCore.QObject) -> None:
         super().__init__(parent)
         self.re_location_line = QtCore.QRegularExpression(
             r"^\s+File (\".*\"), line (\d+), in ([^\s]+)$"
@@ -190,7 +193,7 @@ class _TracebackHighlighter(QtGui.QSyntaxHighlighter):
                 self.setFormat(match.capturedStart(0), match.capturedLength(0), Qt.red)
 
 
-def _gather_keywords(exception: t.Optional[TracebackException]) -> tuple[str, ...]:
+def _gather_keywords(exception: TracebackException | None) -> tuple[str, ...]:
     res = []
     for exc in _iter_exc_chain(exception):
         name = getattr(exc, "exc_type_str", None)
@@ -202,9 +205,7 @@ def _gather_keywords(exception: t.Optional[TracebackException]) -> tuple[str, ..
     return tuple(res)
 
 
-def _iter_exc_chain(
-    exc: t.Optional[TracebackException],
-) -> t.Iterator[TracebackException]:
+def _iter_exc_chain(exc: TracebackException | None) -> Iterator[TracebackException]:
     """Iterate through the names of all types in the given exception chain.
 
     This searches depth-first for both contexts and causes of the given

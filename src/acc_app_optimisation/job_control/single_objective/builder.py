@@ -4,6 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
+from __future__ import annotations
+
 import typing as t
 from logging import getLogger
 
@@ -28,13 +30,13 @@ LOG = getLogger(__name__)
 
 
 class OptJobBuilder(JobBuilder):
-    japc: t.Optional["PyJapc"]
-    skeleton_points: t.Tuple[float, ...]
-    optimizer: t.Optional[Optimizer]
+    japc: PyJapc | None
+    skeleton_points: tuple[float, ...]
+    optimizer: Optimizer | None
     signals: Signals
 
     def __init__(self) -> None:
-        self._problem: t.Optional[AnyOptimizable] = None
+        self._problem: AnyOptimizable | None = None
         self._problem_id = ""
         self._token_source = cancellation.TokenSource()
         self.japc = None
@@ -53,7 +55,7 @@ class OptJobBuilder(JobBuilder):
         self._problem_id = new_value
 
     @property
-    def problem(self) -> t.Optional[AnyOptimizable]:
+    def problem(self) -> AnyOptimizable | None:
         return self._problem
 
     def make_problem(self) -> AnyOptimizable:
@@ -72,7 +74,7 @@ class OptJobBuilder(JobBuilder):
         self._problem = problem
         return problem
 
-    def _get_japc_or_raise(self) -> "PyJapc":
+    def _get_japc_or_raise(self) -> PyJapc:
         if self.japc is None:
             raise CannotBuildJob("no LSA context selected")
         LOG.debug("Using selector %s", self.japc.getSelector())

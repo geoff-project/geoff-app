@@ -17,7 +17,7 @@ import typing as t
 from logging import FileHandler, StreamHandler
 
 if t.TYPE_CHECKING:
-    from typing_extensions import Self
+    from collections.abc import Iterator
 
 
 class StreamToLogger(io.TextIOBase):
@@ -52,7 +52,7 @@ class StreamToLogger(io.TextIOBase):
             self.logger.log(self.level, self.linebuf.rstrip())
             self.linebuf = ""
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(self, *args: object) -> None:
@@ -60,7 +60,7 @@ class StreamToLogger(io.TextIOBase):
 
 
 @contextlib.contextmanager
-def redirect_streams_to_logging() -> t.Iterator[None]:
+def redirect_streams_to_logging() -> Iterator[None]:
     """Redirect stdout and stderr to loggers.
 
     This is a context manager that replaces stdout and stderr with dummy
@@ -74,7 +74,7 @@ def redirect_streams_to_logging() -> t.Iterator[None]:
         yield
 
 
-def create_handler(filename: t.Union[None, str, os.PathLike]) -> StreamHandler:
+def create_handler(filename: str | os.PathLike | None) -> StreamHandler:
     """Create a logging handler for the app.
 
     If *filename* is a file path, this simply creates a

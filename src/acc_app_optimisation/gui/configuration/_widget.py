@@ -6,8 +6,9 @@
 
 """The actual config widget."""
 
+from __future__ import annotations
+
 import logging
-import typing as t
 from types import SimpleNamespace
 
 from cernml import coi
@@ -30,7 +31,7 @@ class ConfigureWidget(QWidget):
     def __init__(
         self,
         config: coi.Config,
-        parent: t.Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._config = config

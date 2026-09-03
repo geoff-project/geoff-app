@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-import sys
 import typing as t
 from pathlib import Path
 
@@ -18,11 +17,6 @@ import gymnasium as gym
 from cernml import coi, lsa_utils
 
 from .distlocate import DistInfo, find_distribution, get_file_path
-
-if sys.version_info < (3, 11):
-    from typing_extensions import Self
-else:
-    from typing import Self
 
 
 class BadStateTransition(Exception):
@@ -46,7 +40,7 @@ class ProblemInfo:
     """
 
     name: str = ""
-    source: t.Optional[t.Union[DistInfo, Path]] = dataclasses.field(init=False)
+    source: DistInfo | Path | None = dataclasses.field(init=False)
 
     def __post_init__(self) -> None:
         source = find_source(self.name) if self.name else None
@@ -71,12 +65,12 @@ class LimitedInt:
     """
 
     value: int
-    max: t.Optional[int] = None
+    max: int | None = None
 
     def __str__(self) -> str:
         return f"{self.value}/{self.max}" if self.max is not None else str(self.value)
 
-    def incremented(self) -> Self:
+    def incremented(self) -> t.Self:
         """Return an instance with :samp:`{value} + 1`."""
         return dataclasses.replace(self, value=self.value + 1)
 
@@ -112,7 +106,7 @@ class State:
 
     @property
     def _cycle_time_suffix(self) -> str:
-        time: t.Optional[float] = getattr(self, "cycle_time", None)
+        time: float | None = getattr(self, "cycle_time", None)
         return "" if time is None else f", t={time:.1g}ms"
 
     @property
@@ -150,7 +144,7 @@ class StartingOptimization(State):
     For `gym.Env`, see `StartingEpisode` instead.
     """
 
-    cycle_time: t.Optional[float] = None
+    cycle_time: float | None = None
 
     @property
     def name(self) -> str:
@@ -173,8 +167,8 @@ class StartingEpisode(State):
     """
 
     episode: LimitedInt
-    max_step_per_episode: t.Optional[int] = None
-    total_step: t.Optional[LimitedInt] = None
+    max_step_per_episode: int | None = None
+    total_step: LimitedInt | None = None
 
     @property
     def name(self) -> str:
@@ -216,9 +210,9 @@ class Optimizing(State):
     """
 
     step: LimitedInt
-    episode: t.Optional[LimitedInt] = None
-    total_step: t.Optional[LimitedInt] = None
-    cycle_time: t.Optional[float] = None
+    episode: LimitedInt | None = None
+    total_step: LimitedInt | None = None
+    cycle_time: float | None = None
 
     def __str__(self) -> str:
         return "".join(
@@ -230,7 +224,7 @@ class Optimizing(State):
             ]
         )
 
-    def incremented_step(self) -> Self:
+    def incremented_step(self) -> t.Self:
         """Increment ``step.value`` and return the new instance."""
         return dataclasses.replace(
             self,
@@ -238,7 +232,7 @@ class Optimizing(State):
             total_step=self.total_step and self.total_step.incremented(),
         )
 
-    def finalized(self) -> "FinalStep":
+    def finalized(self) -> FinalStep:
         """Return a `FinalStep` as would follow this state.
 
         Raises:
@@ -292,7 +286,7 @@ class RlTraining(State):
             f"({self.total_step} over-all){self._cycle_time_suffix}"
         )
 
-    def incremented_step(self) -> Self:
+    def incremented_step(self) -> t.Self:
         """Return a copy with *step* and *total_step* incremented."""
         return dataclasses.replace(
             self,
@@ -344,8 +338,8 @@ class FinalStep(State):
     """
 
     step: LimitedInt
-    total_step: t.Optional[LimitedInt] = None
-    cycle_time: t.Optional[float] = None
+    total_step: LimitedInt | None = None
+    cycle_time: float | None = None
 
     @property
     def name(self) -> str:
@@ -378,7 +372,7 @@ class Resetting(State):
     """
 
     original_step: int = 1
-    cycle_time: t.Optional[float] = None
+    cycle_time: float | None = None
 
     def __str__(self) -> str:
         return f"{self.name} to step {self.original_step}{self._cycle_time_suffix}"
@@ -424,7 +418,7 @@ class GeoffHooks(lsa_utils.Hooks):
         super().__init__()
         self.app_info = DistInfo(app_name, app_version)
         self.problem = ProblemInfo()
-        self.problem_state: t.Optional[State] = None
+        self.problem_state: State | None = None
 
     def update_problem(self, name: str) -> None:
         """Pick a new optimization problem and reset the state.
@@ -437,9 +431,9 @@ class GeoffHooks(lsa_utils.Hooks):
 
     def update_problem_state(
         self,
-        state: t.Optional[State],
+        state: State | None,
         *,
-        problem: t.Optional[str] = None,
+        problem: str | None = None,
     ) -> None:
         """Change the state of the current optimization problem.
 
@@ -463,21 +457,21 @@ class GeoffHooks(lsa_utils.Hooks):
         # Exclude None and empty strings.
         return ", ".join(str(part) for part in parts if part)
 
-    def trim_description(self, desc: t.Optional[str]) -> str:
+    def trim_description(self, desc: str | None) -> str:
         extra_info = self._format_extra_info()
         prefix = desc if desc is not None else super().trim_description(desc)
         if prefix and extra_info:
             return f"{prefix}; {extra_info}"
         return prefix or extra_info
 
-    def trim_transient(self, transient: t.Optional[bool]) -> bool:
+    def trim_transient(self, transient: bool | None) -> bool:
         if transient is None and self.problem_state:
             return self.problem_state.indicates_transient_trims
         return super().trim_transient(transient)
 
 
 @functools.cache
-def find_source(problem_name: str) -> t.Optional[t.Union[DistInfo, Path]]:
+def find_source(problem_name: str) -> DistInfo | Path | None:
     """Find the source of an optimization problem or return `None`.
 
     If the problem comes from an installed package, its name and version

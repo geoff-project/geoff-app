@@ -4,7 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
-import typing as t
+from __future__ import annotations
+
 from logging import getLogger
 
 import gymnasium as gym
@@ -17,21 +18,21 @@ from ..base import CannotBuildJob, Job, JobBuilder, catching_exceptions
 from .agents import GenericAgentFactory
 from .wrapper import PreRunMetadata, RenderWrapper, Signals
 
-if t.TYPE_CHECKING:
+if TYPE_CHECKING := False:
     from pyjapc import PyJapc  # pylint: disable=import-error, unused-import
 
 LOG = getLogger(__name__)
 
 
 class ExecJobBuilder(JobBuilder):
-    japc: t.Optional["PyJapc"]
+    japc: PyJapc | None
     """The PyJapc instance to pass to the environment. If None, nothing
     is passed."""
     time_limit: int
     """Envs always run in a time limit."""
     num_episodes: int
     """The number of episodes to run."""
-    policy_provider: t.Optional[coi.CustomPolicyProvider]
+    policy_provider: coi.CustomPolicyProvider | None
     """The policy provider. The default is a generic policy provider
     that loads its algorithm weights from a user-specified ZIP file. If
     None, the *actual* policy provider is the env itself."""
@@ -43,7 +44,7 @@ class ExecJobBuilder(JobBuilder):
     """Qt signals that the outside world can connect to."""
 
     def __init__(self) -> None:
-        self._env: t.Optional[gym.Env] = None
+        self._env: gym.Env | None = None
         self._env_id = ""
         self._token_source = CancellationTokenSource()
         self.japc = None
@@ -64,7 +65,7 @@ class ExecJobBuilder(JobBuilder):
         self._env_id = new_value
 
     @property
-    def env(self) -> t.Optional[gym.Env]:
+    def env(self) -> gym.Env | None:
         return self._env
 
     def make_env(self) -> gym.Env:
@@ -85,7 +86,7 @@ class ExecJobBuilder(JobBuilder):
             self.time_limit = 0
         return env
 
-    def _get_japc_or_raise(self) -> "PyJapc":
+    def _get_japc_or_raise(self) -> PyJapc:
         if self.japc is None:
             raise CannotBuildJob("no LSA context selected")
         LOG.debug("Using selector %s", self.japc.getSelector())
@@ -97,7 +98,7 @@ class ExecJobBuilder(JobBuilder):
             self._env.close()
             self._env = None
 
-    def build_job(self) -> "ExecJob":
+    def build_job(self) -> ExecJob:
         if not self.policy_name:
             raise CannotBuildJob("no algorithm selected")
         env = self._env if self._env is not None else self.make_env()

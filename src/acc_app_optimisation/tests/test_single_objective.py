@@ -10,6 +10,8 @@
 
 """Tests for `acc_app_optimisation.utils.layouts`."""
 
+from __future__ import annotations
+
 import typing as t
 from unittest.mock import Mock
 
@@ -24,7 +26,7 @@ from scipy.optimize import NonlinearConstraint
 from acc_app_optimisation.job_control.single_objective import OptJobBuilder
 
 
-def make_mock_constraint(shape: t.Tuple[int, ...]) -> NonlinearConstraint:
+def make_mock_constraint(shape: tuple[int, ...]) -> NonlinearConstraint:
     rng = np.random.default_rng()
     return NonlinearConstraint(lambda _: rng.uniform(-1.0, 1.0, size=shape), 0.0, 1.0)
 

@@ -6,8 +6,6 @@
 
 """Translate accelerator names between various domains."""
 
-import typing as t
-
 import pyjapc
 from accwidgets.lsa_selector import LsaSelectorAccelerator
 from accwidgets.timing_bar import TimingBarDomain
@@ -46,9 +44,9 @@ class InitialSelection:
 
     def __init__(
         self,
-        machine: t.Optional[str],
-        user: t.Optional[str],
-        lsa_server: t.Optional[str],
+        machine: str | None,
+        user: str | None,
+        lsa_server: str | None,
     ) -> None:
         self.user = user or ""
         user_timing_domain = user_to_timing_domain(self.user)
@@ -91,9 +89,9 @@ class InitialSelection:
 
 
 def _deduce_machine(
-    machine: t.Optional[str],
-    timing_domain: t.Optional[TimingBarDomain],
-    lsa_server: t.Optional[str],
+    machine: str | None,
+    timing_domain: TimingBarDomain | None,
+    lsa_server: str | None,
 ) -> coi.Machine:
     if machine:
         # If this fails, we don't want to try other options.
@@ -118,7 +116,7 @@ def _deduce_machine(
     return coi.Machine.NO_MACHINE
 
 
-def _deduce_lsa_server(lsa_server: t.Optional[str], machine: coi.Machine) -> str:
+def _deduce_lsa_server(lsa_server: str | None, machine: coi.Machine) -> str:
     if lsa_server:
         return lsa_server.lower()
     if machine:
@@ -178,7 +176,7 @@ def _assert_consistent_lsa_accelerator(machine: coi.Machine, lsa_server: str) ->
         )
 
 
-def machine_to_inca_server(machine: coi.Machine) -> t.Optional[str]:
+def machine_to_inca_server(machine: coi.Machine) -> str | None:
     """Return the InCA server to contact for a given machine.
 
     Note that the mapping is surjective: some machines map to the same
@@ -201,7 +199,7 @@ def machine_to_inca_server(machine: coi.Machine) -> t.Optional[str]:
     }.get(machine)
 
 
-def machine_to_timing_domain(machine: coi.Machine) -> t.Optional[TimingBarDomain]:
+def machine_to_timing_domain(machine: coi.Machine) -> TimingBarDomain | None:
     """Return the timing domain for a given CERN machine.
 
     Note that the mapping is surjective: some machines map to the same
@@ -224,7 +222,7 @@ def machine_to_timing_domain(machine: coi.Machine) -> t.Optional[TimingBarDomain
     }.get(machine)
 
 
-def timing_domain_to_machine(domain: TimingBarDomain) -> t.Optional[coi.Machine]:
+def timing_domain_to_machine(domain: TimingBarDomain) -> coi.Machine | None:
     """Return the machine most closely linked to the giving timing domain.
 
     Note that the mapping is injective: not every machine is returned.
@@ -240,7 +238,7 @@ def timing_domain_to_machine(domain: TimingBarDomain) -> t.Optional[coi.Machine]
     }.get(domain)
 
 
-def user_to_timing_domain(user: str) -> t.Optional[TimingBarDomain]:
+def user_to_timing_domain(user: str) -> TimingBarDomain | None:
     """Extract the timing domain from a user string.
 
     Args:
@@ -271,7 +269,7 @@ def user_to_timing_domain(user: str) -> t.Optional[TimingBarDomain]:
         raise SelectionError(f"unknown timing domain: {user!r}") from None
 
 
-def machine_to_activity(machine: coi.Machine) -> t.Union[None, str, NamedActivity]:
+def machine_to_activity(machine: coi.Machine) -> NamedActivity | str | None:
     """Return the pylogbook activity for a given CERN machine.
 
     Note that the mapping is not complete: Not every activity is
@@ -296,7 +294,7 @@ def machine_to_activity(machine: coi.Machine) -> t.Union[None, str, NamedActivit
 
 def machine_to_lsa_accelerator(
     machine: coi.Machine,
-) -> t.Optional[LsaSelectorAccelerator]:
+) -> LsaSelectorAccelerator | None:
     """Return the LSA accelerator for a given CERN machine.
 
     Note that the mapping is surjective: some machines map to the same
@@ -327,7 +325,7 @@ def lsa_accelerator_to_server(accelerator: LsaSelectorAccelerator) -> str:
     return accelerator.name.lower()
 
 
-def lsa_server_to_accelerator(server: str) -> t.Optional[LsaSelectorAccelerator]:
+def lsa_server_to_accelerator(server: str) -> LsaSelectorAccelerator | None:
     """Return the accelerator most closely linked to the given LSA server.
 
     Note that the mapping neither injective nor surjective: some
@@ -353,7 +351,7 @@ def lsa_server_to_accelerator(server: str) -> t.Optional[LsaSelectorAccelerator]
     }.get(server.lower())
 
 
-def lsa_server_to_machine(server: str) -> t.Optional[coi.Machine]:
+def lsa_server_to_machine(server: str) -> coi.Machine | None:
     """Return the machine most closely linked to the giving timing domain.
 
     Note that the mapping is very arbitrary: not every machine is

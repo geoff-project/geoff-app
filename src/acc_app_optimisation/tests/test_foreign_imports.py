@@ -11,6 +11,8 @@
 
 """Tests for `acc_app_optimisation.foreign_imports`."""
 
+from __future__ import annotations
+
 import sys
 import typing as t
 from dataclasses import dataclass
@@ -31,7 +33,7 @@ class FakePackage:
 
 
 @pytest.fixture
-def sys_modules(monkeypatch: pytest.MonkeyPatch) -> t.Dict[str, ModuleType]:
+def sys_modules(monkeypatch: pytest.MonkeyPatch) -> dict[str, ModuleType]:
     modules = {"sys": sys}
     monkeypatch.setattr(sys, "modules", modules)
     return modules
@@ -86,7 +88,7 @@ def fake_namespace_package(tmp_path: Path) -> FakePackage:
 
 
 def test_import_module(
-    sys_modules: t.Dict[str, ModuleType], fake_module: FakePackage
+    sys_modules: dict[str, ModuleType], fake_module: FakePackage
 ) -> None:
     module: t.Any = foreign_imports.import_from_path(str(fake_module.path))
     assert module.needle == fake_module.needle
@@ -102,9 +104,7 @@ def test_double_import(fake_module: FakePackage) -> None:
     assert first is second
 
 
-def test_import_package(
-    sys_modules: t.Dict[str, str], fake_package: FakePackage
-) -> None:
+def test_import_package(sys_modules: dict[str, str], fake_package: FakePackage) -> None:
     module: t.Any = foreign_imports.import_from_path(str(fake_package.path))
     assert module.needle == fake_package.needle
     assert module.__name__ == fake_package.name
@@ -113,7 +113,7 @@ def test_import_package(
 
 
 def test_import_submodule(
-    sys_modules: t.Dict[str, ModuleType], fake_big_package: FakePackage
+    sys_modules: dict[str, ModuleType], fake_big_package: FakePackage
 ) -> None:
     module: t.Any = foreign_imports.import_from_path(
         str(fake_big_package.path) + "::second"
@@ -129,7 +129,7 @@ def test_import_submodule(
 
 
 def test_import_in_namespace_package(
-    sys_modules: t.Dict[str, ModuleType], fake_namespace_package: FakePackage
+    sys_modules: dict[str, ModuleType], fake_namespace_package: FakePackage
 ) -> None:
     module: t.Any = foreign_imports.import_from_path(
         str(fake_namespace_package.path) + "::second"
@@ -153,7 +153,7 @@ def test_import_bare_namespace_package(fake_namespace_package: FakePackage) -> N
         foreign_imports.import_from_path(str(fake_namespace_package.path))
 
 
-def test_backup_stack(sys_modules: t.Dict[str, ModuleType]) -> None:
+def test_backup_stack(sys_modules: dict[str, ModuleType]) -> None:
     outer = {"outer": t.cast(ModuleType, Mock(name="outer")), "sys": sys}
     sys_modules.update(outer)
     backup_stack = foreign_imports.BackupModules()
@@ -176,7 +176,7 @@ def test_backup_stack(sys_modules: t.Dict[str, ModuleType]) -> None:
         _ = backup_stack.modules
 
 
-def test_backup_keep_on_success(sys_modules: t.Dict[str, ModuleType]) -> None:
+def test_backup_keep_on_success(sys_modules: dict[str, ModuleType]) -> None:
     backup_stack = foreign_imports.BackupModules(keep_on_success=True)
     # On failure, sys.modules is restored.
     outer = {"outer": t.cast(ModuleType, Mock()), "sys": sys}
@@ -195,7 +195,7 @@ def test_backup_keep_on_success(sys_modules: t.Dict[str, ModuleType]) -> None:
         _ = backup_stack.modules
 
 
-def test_report_modification(sys_modules: t.Dict[str, ModuleType]) -> None:
+def test_report_modification(sys_modules: dict[str, ModuleType]) -> None:
     with foreign_imports.BackupModules() as backup:
         sys_modules.update(first=Mock(), second=Mock(), third=Mock())
         with backup:
@@ -239,7 +239,7 @@ def test_child_module_not_found(fake_module: FakePackage) -> None:
 def test_split_import_name(
     name: str,
     expected_path: PurePath,
-    expected_submodules: t.Tuple[str, ...],
+    expected_submodules: tuple[str, ...],
 ) -> None:
     # pylint: disable=protected-access
     path, submodules = foreign_imports._split_import_name(

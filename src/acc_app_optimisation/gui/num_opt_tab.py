@@ -38,7 +38,7 @@ from .sectioned_combo_box import SectionedComboBox
 from .task import ThreadPoolTask
 
 if t.TYPE_CHECKING:
-    # pylint: disable=import-error, unused-import, ungrouped-imports
+    from collections.abc import Iterator, Mapping
     from traceback import TracebackException
 
     from gym.envs.registration import EnvSpec
@@ -56,7 +56,7 @@ LOG = getLogger(__name__)
 class CreatingEnvDialog(QtWidgets.QDialog):
     """A button-less dialog that tells the user to wait."""
 
-    def __init__(self, parent: t.Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(
@@ -73,7 +73,7 @@ class ConfirmationDialog(QtWidgets.QDialog):
     """
 
     def __init__(
-        self, job: FunctionOptimizableJob, parent: t.Optional[QtWidgets.QWidget] = None
+        self, job: FunctionOptimizableJob, parent: QtWidgets.QWidget | None = None
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Reset")
@@ -126,7 +126,7 @@ class ResetChoiceDialog(QtWidgets.QDialog):
     reset_accepted = QtCore.pyqtSignal(int)
 
     def __init__(
-        self, job: SingleOptimizableJob, parent: t.Optional[QtWidgets.QWidget] = None
+        self, job: SingleOptimizableJob, parent: QtWidgets.QWidget | None = None
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Choose Reset point")
@@ -177,7 +177,7 @@ class RunControlButtons(QtWidgets.QWidget):
         STOPPING = "stopping"
         FINISHED = "finished"
 
-    def __init__(self, parent: t.Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.start = QtWidgets.QPushButton("Start")
         self.stop = QtWidgets.QPushButton("Stop")
@@ -222,7 +222,7 @@ class RunControlButtons(QtWidgets.QWidget):
 class NumOptTab(QtWidgets.QWidget):
     def __init__(
         self,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        parent: QtWidgets.QWidget | None = None,
         *,
         lsa_hooks: _hooks.GeoffHooks,
         plot_manager: PlotManager,
@@ -232,10 +232,10 @@ class NumOptTab(QtWidgets.QWidget):
         # Set up internal attributes.
         self._machine = coi.Machine.NO_MACHINE
         self._opt_job_builder = OptJobBuilder()
-        self._current_opt_job: t.Optional[OptJob] = None
+        self._current_opt_job: OptJob | None = None
         self._plot_manager = plot_manager
         self._lsa_hooks = lsa_hooks
-        self._custom_optimizers: t.Mapping[str, optimizers.Optimizer] = {}
+        self._custom_optimizers: Mapping[str, optimizers.Optimizer] = {}
         # Bind the job factories signals to the outside world.
         self._opt_job_builder.signals.new_optimisation_started.connect(
             self._on_optimization_started
@@ -310,7 +310,7 @@ class NumOptTab(QtWidgets.QWidget):
         self.setMachine(self._machine)
 
     @contextlib.contextmanager
-    def create_lsa_context(self, japc: PyJapc) -> t.Iterator[None]:
+    def create_lsa_context(self, japc: PyJapc) -> Iterator[None]:
         assert self._opt_job_builder.japc is None, "nested LSA context"
         self._opt_job_builder.japc = japc
         try:
@@ -322,7 +322,7 @@ class NumOptTab(QtWidgets.QWidget):
             self._opt_job_builder.unload_problem()
             self._opt_job_builder.japc = None
 
-    def get_or_load_problem(self) -> t.Optional[AnyOptimizable]:
+    def get_or_load_problem(self) -> AnyOptimizable | None:
         if self._opt_job_builder.problem is not None:
             return self._opt_job_builder.problem
         please_wait_dialog = CreatingEnvDialog(self.window())
@@ -334,7 +334,7 @@ class NumOptTab(QtWidgets.QWidget):
             )
             return self._opt_job_builder.make_problem()
         except:  # noqa: E722 # pylint: disable=bare-except
-            LOG.error("aborted initialization", exc_info=True)
+            LOG.exception("aborted initialization")
             current_exception_dialog(
                 title="Numerical optimization",
                 text="The problem could not be initialized due to an exception",
@@ -455,7 +455,7 @@ class NumOptTab(QtWidgets.QWidget):
             )
             self._current_opt_job = self._opt_job_builder.build_job()
         except:  # noqa: E722 # pylint: disable=bare-except
-            LOG.error("aborted initialization", exc_info=True)
+            LOG.exception("aborted initialization")
             current_exception_dialog(
                 title="Numerical optimization",
                 text="The problem could not be initialized due to an exception",
@@ -661,7 +661,7 @@ class NumOptTab(QtWidgets.QWidget):
         )
 
 
-def _advance_state(prev: t.Optional[_hooks.State], final_step: bool) -> _hooks.State:
+def _advance_state(prev: _hooks.State | None, final_step: bool) -> _hooks.State:
     """Helper function to NumOptTab._on_optimization_step_started()."""
     if isinstance(prev, _hooks.Resetting):
         # During resets, the step does not actually change the state.

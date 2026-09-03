@@ -6,6 +6,8 @@
 
 """Import modules and packages by path."""
 
+from __future__ import annotations
+
 import collections
 import functools
 import importlib
@@ -18,7 +20,8 @@ from enum import Enum
 from pathlib import Path, PurePath
 from types import ModuleType, TracebackType
 
-from typing_extensions import Self
+if t.TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
 
 LOG = logging.getLogger(__name__)
 
@@ -63,23 +66,23 @@ class BackupModules:
     """
 
     def __init__(self, keep_on_success: bool = False) -> None:
-        self._modules_stack: t.List[t.Dict[str, ModuleType]] = []
+        self._modules_stack: list[dict[str, ModuleType]] = []
         self._keep_on_success = keep_on_success
 
     @property
-    def modules(self) -> t.Dict[str, ModuleType]:
+    def modules(self) -> dict[str, ModuleType]:
         """The current backup of `sys.modules`."""
         return self._modules_stack[-1]
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> t.Self:
         self._modules_stack.append(dict(sys.modules))
         return self
 
     def __exit__(
         self,
-        exc_type: t.Optional[t.Type[BaseException]],
-        exc_value: t.Optional[BaseException],
-        exc_tb: t.Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> None:
         modules = self._modules_stack.pop()
         if exc_type or not self._keep_on_success:
@@ -90,8 +93,8 @@ class BackupModules:
             sys.modules.update(modules)
 
     def iter_changes(
-        self, new_modules: t.Optional[t.Dict[str, ModuleType]] = None
-    ) -> t.Iterator[t.Tuple[ChangeKind, str]]:
+        self, new_modules: dict[str, ModuleType] | None = None
+    ) -> Iterator[tuple[ChangeKind, str]]:
         """Return an iterator of all current changes to `sys.modules`.
 
         If `new_modules` is passed, it should be a dict to use instead
@@ -225,8 +228,8 @@ P = t.TypeVar("P", bound=PurePath)  # pylint: disable=invalid-name
 
 
 def _split_import_name(
-    path_and_modules: str, path_class: t.Type[P]
-) -> t.Tuple[P, t.Tuple[str, ...]]:
+    path_and_modules: str, path_class: type[P]
+) -> tuple[P, tuple[str, ...]]:
     """Extract file path and submodules from an import name."""
     reverse_segments = []
     while True:
@@ -329,7 +332,7 @@ def _assert_only_additions(backup: BackupModules) -> None:
         ...
         IllegalImport: ...
     """
-    changes: t.Dict[ChangeKind, t.List[str]] = collections.defaultdict(list)
+    changes: dict[ChangeKind, list[str]] = collections.defaultdict(list)
     for kind, name in backup.iter_changes():
         changes[kind].append(name)
     # First remove additions, then check if there are any other changes.
@@ -357,8 +360,8 @@ class _MockImporter(
     def find_spec(
         cls,
         name: str,
-        path: t.Optional[t.Sequence[str]],
-        target: t.Optional[ModuleType] = None,
+        path: Sequence[str] | None,
+        target: ModuleType | None = None,
     ) -> importlib.machinery.ModuleSpec:
         LOG.debug("mocking import of %r from %r", name, target)
         assert path is not None
@@ -393,7 +396,7 @@ class _MockImporter(
         pass
 
 
-def _main(argv: t.Sequence[str]) -> None:  # pragma: no cover
+def _main(argv: Sequence[str]) -> None:  # pragma: no cover
     """Main function if the module is executed on its own."""
     logging.basicConfig(level=logging.INFO)
     for arg in argv[1:]:

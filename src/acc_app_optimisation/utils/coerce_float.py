@@ -6,12 +6,18 @@
 
 """Simple helper functions to deal with NumPy floats."""
 
+from __future__ import annotations
+
 import typing as t
+
+if t.TYPE_CHECKING:
+    from collections.abc import Collection
+
 
 Floating = t.TypeVar("Floating", bound=t.SupportsFloat)
 
 
-def coerce_float_tuple(collection: t.Collection[Floating]) -> t.Tuple[float, ...]:
+def coerce_float_tuple(collection: Collection[Floating]) -> tuple[float, ...]:
     """Coerce a collection of floating-point values to a tuple of floats."""
     return tuple(coerce_float(num) for num in collection)
 

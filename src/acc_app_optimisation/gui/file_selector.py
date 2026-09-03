@@ -6,10 +6,15 @@
 
 """Provide the :class:`FileSelector` widget."""
 
+from __future__ import annotations
+
 import os
 import typing as t
 
 from PyQt5 import QtCore, QtWidgets
+
+if t.TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class FileSelector(QtWidgets.QWidget):
@@ -51,12 +56,12 @@ class FileSelector(QtWidgets.QWidget):
 
     def __init__(
         self,
-        path: t.Union[None, str, bytes, os.PathLike] = None,
-        parent: t.Optional[QtWidgets.QWidget] = None,
+        path: str | bytes | os.PathLike | None = None,
+        parent: QtWidgets.QWidget | None = None,
         *,
-        dialogDirectory: t.Union[None, str, bytes, os.PathLike, QtCore.QDir] = None,
-        mimeTypeFilters: t.Optional[t.Iterable[str]] = None,
-        nameFilters: t.Optional[t.Iterable[str]] = None,
+        dialogDirectory: str | bytes | os.PathLike | QtCore.QDir | None = None,
+        mimeTypeFilters: Iterable[str] | None = None,
+        nameFilters: Iterable[str] | None = None,
         **kwargs: t.Any,
     ) -> None:
         super().__init__(parent, **kwargs)
@@ -92,7 +97,7 @@ class FileSelector(QtWidgets.QWidget):
         """Show the load-file dialog."""
         self._dialog.show()
 
-    def nameFilters(self) -> t.List[str]:
+    def nameFilters(self) -> list[str]:
         """Return the file type filters used in the dialog."""
         return self._dialog.nameFilters()
 
@@ -125,11 +130,11 @@ class FileSelector(QtWidgets.QWidget):
         """
         self._dialog.setNameFilter(filter_)
 
-    def setNameFilters(self, filters: t.Iterable[str]) -> None:
+    def setNameFilters(self, filters: Iterable[str]) -> None:
         """Set the filters used in the file dialog."""
         self._dialog.setNameFilters(filters)
 
-    def setMimeTypeFilters(self, filters: t.Iterable[str]) -> None:
+    def setMimeTypeFilters(self, filters: Iterable[str]) -> None:
         """Set the dialog's file type filters from a list of MIME types.
 
         Convenience method for :meth:`setNameFilters()`. Uses
@@ -163,7 +168,7 @@ class FileSelector(QtWidgets.QWidget):
         return self._dialog.directory()
 
     def setDialogDirectory(
-        self, directory: t.Union[str, bytes, os.PathLike, QtCore.QDir]
+        self, directory: str | bytes | os.PathLike | QtCore.QDir
     ) -> None:
         """Set the directory currently displayed in the dialog."""
         if isinstance(directory, QtCore.QDir):
@@ -175,7 +180,7 @@ class FileSelector(QtWidgets.QWidget):
         """Return the currently selected file."""
         return self._edit.text()
 
-    def setFilePath(self, path: t.Union[str, bytes, os.PathLike]) -> None:
+    def setFilePath(self, path: str | bytes | os.PathLike) -> None:
         """Set the currently selected file."""
         self._edit.setText(os.fsdecode(path))
 

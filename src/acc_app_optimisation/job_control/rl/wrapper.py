@@ -4,7 +4,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
-import sys
+from __future__ import annotations
+
 import traceback
 import typing as t
 from dataclasses import dataclass
@@ -14,11 +15,6 @@ import numpy as np
 from cernml.coi import cancellation
 from cernml.mpl_utils import iter_matplotlib_figures
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
-
-if sys.version_info < (3, 10):
-    from typing_extensions import Self
-else:
-    from typing import Self
 
 
 class BenignCancelledError(cancellation.CancelledError):
@@ -49,14 +45,12 @@ class PreRunMetadata:
 
     env_id: str
     objective_name: str
-    param_names: t.Tuple[str, ...]
-    time_limit: t.Optional[int]
-    total_timesteps: t.Optional[int]
+    param_names: tuple[str, ...]
+    time_limit: int | None
+    total_timesteps: int | None
 
     @classmethod
-    def from_env(
-        cls, env: gym.Env, env_id: str, total_timesteps: t.Optional[int]
-    ) -> Self:
+    def from_env(cls, env: gym.Env, env_id: str, total_timesteps: int | None) -> t.Self:
         """Create an instance based on the data in an environment."""
         num_actions = env.action_space.shape[0]
         return cls(
@@ -132,11 +126,11 @@ class RenderWrapper(gym.Wrapper):
     """
 
     def __init__(
-        self, env: gym.Env, cancellation_token: "cancellation.Token", signals: Signals
+        self, env: gym.Env, cancellation_token: cancellation.Token, signals: Signals
     ) -> None:
         super().__init__(env)
-        self.episode_actions: t.List[np.ndarray] = []
-        self.reward_lists: t.List[t.List[float]] = []
+        self.episode_actions: list[np.ndarray] = []
+        self.reward_lists: list[list[float]] = []
         self.signals = signals
         self.cancellation_token = cancellation_token
 
@@ -149,7 +143,7 @@ class RenderWrapper(gym.Wrapper):
 
     def step(
         self, action: np.ndarray
-    ) -> t.Tuple[np.ndarray, float, bool, bool, t.Dict[str, t.Any]]:
+    ) -> tuple[np.ndarray, float, bool, bool, dict[str, t.Any]]:
         if self.cancellation_token.cancellation_requested:
             raise BenignCancelledError
         self.signals.step_started.emit()

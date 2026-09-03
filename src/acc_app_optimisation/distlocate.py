@@ -6,19 +6,19 @@
 
 """Locate distributions that provide a certain type."""
 
+from __future__ import annotations
+
+import importlib.metadata
 import inspect
 import os
-import sys
 import typing as t
 from dataclasses import dataclass
 from logging import getLogger
 from pathlib import Path
 
-if sys.version_info < (3, 8):
-    import importlib_metadata as metadata
-else:
-    from importlib import metadata
-
+if t.TYPE_CHECKING:
+    from collections.abc import Iterator
+    from importlib.metadata import Distribution
 
 LOG = getLogger(__name__)
 
@@ -34,7 +34,7 @@ class DistInfo:
         return f"{self.name} v{self.version}"
 
 
-def find_distribution(class_: type) -> t.Optional[DistInfo]:
+def find_distribution(class_: type) -> DistInfo | None:
     """Find the distribution that provides a class.
 
     This uses `importlib_metadata`, hence only can find distributions
@@ -42,13 +42,13 @@ def find_distribution(class_: type) -> t.Optional[DistInfo]:
     """
     file_path = get_file_path(class_)
     if file_path:
-        for dist in metadata.distributions():
+        for dist in importlib.metadata.distributions():
             if dist_provides(dist, file_path):
                 return DistInfo(dist.metadata["name"], dist.metadata["version"])
     return None
 
 
-def dist_provides(dist: metadata.Distribution, file_path: Path) -> bool:
+def dist_provides(dist: Distribution, file_path: Path) -> bool:
     """Return True if `dist` provides the given file.
 
     This works even if `dist` is installed as a zip file or an editable
@@ -71,7 +71,7 @@ def dist_provides(dist: metadata.Distribution, file_path: Path) -> bool:
     return relative_path in dist.files
 
 
-def iter_path_config_paths(dist: metadata.Distribution) -> t.Iterator[os.PathLike]:
+def iter_path_config_paths(dist: Distribution) -> Iterator[os.PathLike]:
     """Return an iterator over paths indirectly contained by this distribution.
 
     If *dist* contains :doc:`path configuration files
@@ -104,7 +104,7 @@ def iter_path_config_paths(dist: metadata.Distribution) -> t.Iterator[os.PathLik
                 )
 
 
-def read_path_config_file(path: os.PathLike) -> t.List[str]:
+def read_path_config_file(path: os.PathLike) -> list[str]:
     """Read a :path:`*.pth` file and return the paths it points to.
 
     This correctly removes empty and comment lines. It incorrectly
@@ -121,7 +121,7 @@ def read_path_config_file(path: os.PathLike) -> t.List[str]:
         ]
 
 
-def get_install_dir(dist: metadata.Distribution) -> Path:
+def get_install_dir(dist: Distribution) -> Path:
     """Return the directory in which a distribution has been installed."""
     # `locate_file()` joins the installation path of the distribution
     # with a relative file inside the distribution. If the second part
@@ -135,7 +135,7 @@ def get_install_dir(dist: metadata.Distribution) -> Path:
     return install_dir
 
 
-def get_file_path(class_: type) -> t.Optional[Path]:
+def get_file_path(class_: type) -> Path | None:
     """Get the path of the file that defines a class.
 
     This returns `None` if no file can be associated with the type. This
