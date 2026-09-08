@@ -83,7 +83,11 @@ class BackupModules:
     ) -> None:
         modules = self._modules_stack.pop()
         if exc_type or not self._keep_on_success:
-            sys.modules = modules
+            # Avoid changing the identity of `sys.modules`. Doing so
+            # breaks a lot of the more involved packages out there,
+            # including pandas and scipy.
+            sys.modules.clear()
+            sys.modules.update(modules)
 
     def iter_changes(
         self, new_modules: t.Optional[t.Dict[str, ModuleType]] = None
@@ -296,8 +300,6 @@ def _is_namespace_package(module: ModuleType) -> bool:
     """Return True if the given module represents a namespace package.
 
     Examples:
-        >>> from importlib.util import module_from_spec
-        >>> from importlib.machinery import ModuleSpec
         >>> _is_namespace_package(__import__("cernml"))
         True
         >>> _is_namespace_package(__import__("importlib"))

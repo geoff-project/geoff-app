@@ -14,6 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
 - Follow the modern Gymnasium API in calls to `Env.render()`.
 - Remove a stray `print()` call.
+- Fix an error in `sys.modules` manipulation during foreign imports.
 
 ## v0.17.18
 
