@@ -19,7 +19,7 @@ from .agents import GenericAgentFactory
 from .wrapper import PreRunMetadata, RenderWrapper, Signals
 
 if TYPE_CHECKING := False:
-    from pyjapc import PyJapc  # pylint: disable=import-error, unused-import
+    from pyjapc import PyJapc
 
 LOG = getLogger(__name__)
 
@@ -72,11 +72,14 @@ class ExecJobBuilder(JobBuilder):
         if not self._env_id:
             raise CannotBuildJob("no environment selected")
         self.unload_env()
-        self._env = env = make_env_by_name(
+        env = make_env_by_name(
             self._env_id,
             make_japc=self._get_japc_or_raise,
             token=self._token_source.token,
         )
+        assert isinstance(env, gym.Env)
+        self._env = env
+        assert env.spec is not None
         spec: EnvSpec = env.spec
         if spec.max_episode_steps is not None:
             LOG.debug("Default time limit: %d", spec.max_episode_steps)
@@ -105,6 +108,7 @@ class ExecJobBuilder(JobBuilder):
         if self.time_limit:
             env = gym.wrappers.TimeLimit(env, max_episode_steps=self.time_limit)
         provider = self.policy_provider or env
+        assert isinstance(provider, coi.CustomPolicyProvider), provider
         policy = provider.load_policy(self.policy_name)
         return ExecJob(
             token_source=self._token_source,

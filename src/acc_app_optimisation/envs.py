@@ -45,7 +45,8 @@ class Metadata:
     """
 
     def __init__(
-        self, metadata_holder: coi.Problem | type[coi.Problem] | EnvSpec
+        self,
+        metadata_holder: coi.protocols.Problem | type[coi.protocols.Problem] | EnvSpec,
     ) -> None:
         self._metadata = dict(coi.Problem.metadata)
         metadata = getattr(metadata_holder, "metadata", None)
@@ -53,7 +54,8 @@ class Metadata:
             # No metadata available, assume it's an EnvSpec and
             # `entry_point` is a `Problem` subclass.
             metadata_holder = t.cast(
-                type[coi.Problem], getattr(metadata_holder, "entry_point", None)
+                type[coi.protocols.Problem],
+                getattr(metadata_holder, "entry_point", None),
             )
             metadata = getattr(metadata_holder, "metadata", None)
             if metadata is None:

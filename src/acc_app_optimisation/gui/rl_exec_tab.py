@@ -29,7 +29,7 @@ if t.TYPE_CHECKING:
     from collections.abc import Iterator
     from traceback import TracebackException
 
-    from gym.envs.registration import EnvSpec
+    from cernml.coi.registration import EnvSpec
     from pyjapc import PyJapc
 
 LOG = getLogger(__name__)
@@ -154,7 +154,7 @@ class RlExecTab(QtWidgets.QWidget):
             self._exec_builder.unload_env()
             self._exec_builder.japc = None
 
-    def get_or_load_env(self) -> gym.Env:
+    def get_or_load_env(self) -> gym.Env | None:
         if self._exec_builder.env is not None:
             return self._exec_builder.env
         please_wait_dialog = CreatingEnvDialog(self.window())
@@ -210,7 +210,13 @@ class RlExecTab(QtWidgets.QWidget):
             env_spec = coi.spec(name)
             # TODO: This does not work well with wrappers.
             env_class = env_spec.entry_point
-            enable_config_button = issubclass(env_class, coi.Configurable)
+            if isinstance(env_class, type):
+                enable_config_button = issubclass(env_class, coi.Configurable)
+            else:
+                LOG.warning(
+                    "cannot configure Env, entry_point is not a class: %r", env_class
+                )
+                enable_config_button = False
             self._add_custom_algos(env_spec)
         self.env_config_button.setEnabled(enable_config_button)
         LOG.debug("configurable: %s", enable_config_button)
@@ -393,7 +399,7 @@ class RlExecTab(QtWidgets.QWidget):
     def _on_num_episodes_changed(self, value: int) -> None:
         self._exec_builder.num_episodes = value
 
-    def _add_render_output(self, problem: coi.Problem) -> None:
+    def _add_render_output(self, problem: coi.protocols.Problem) -> None:
         if "matplotlib_figures" in envs.Metadata(problem).render_modes:
             figures = problem.render()
             self._plot_manager.replace_mpl_figures(figures)
