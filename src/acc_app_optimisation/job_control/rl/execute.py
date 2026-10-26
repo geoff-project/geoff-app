@@ -107,9 +107,11 @@ class ExecJobBuilder(JobBuilder):
         env = self._env if self._env is not None else self.make_env()
         if self.time_limit:
             env = gym.wrappers.TimeLimit(env, max_episode_steps=self.time_limit)
-        provider = self.policy_provider or env
-        assert isinstance(provider, coi.CustomPolicyProvider), provider
-        policy = provider.load_policy(self.policy_name)
+        if self.policy_provider:
+            policy = self.policy_provider.load_policy(self.policy_name)
+        else:
+            assert isinstance(env, coi.CustomPolicyProvider)
+            policy = env.load_policy(self.policy_name)
         return ExecJob(
             token_source=self._token_source,
             env=env,

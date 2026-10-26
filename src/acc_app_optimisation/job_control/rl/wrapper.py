@@ -12,12 +12,13 @@ from dataclasses import dataclass
 
 import gymnasium as gym
 import numpy as np
-from cernml.coi import cancellation
-from cernml.mpl_utils import iter_matplotlib_figures
+from cernml import coi
+from cernml.mpl_utils import MatplotlibFigures, iter_matplotlib_figures
+from numpy.typing import NDArray
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
 
-class BenignCancelledError(cancellation.CancelledError):
+class BenignCancelledError(coi.cancellation.CancelledError):
     """Cancellation error that we raise, not the :class:`SingleOptimizable`."""
 
 
@@ -52,7 +53,8 @@ class PreRunMetadata:
     @classmethod
     def from_env(cls, env: gym.Env, env_id: str, total_timesteps: int | None) -> t.Self:
         """Create an instance based on the data in an environment."""
-        num_actions = env.action_space.shape[0]
+        action_space = _flatten_to_box(env.action_space)
+        num_actions = np.prod(action_space.shape)
         return cls(
             env_id=env_id,
             objective_name="Reward",
@@ -111,7 +113,7 @@ class Signals(QObject):
     run_failed = pyqtSignal(traceback.TracebackException)
 
 
-class RenderWrapper(gym.Wrapper):
+class RenderWrapper(gym.Wrapper[NDArray, NDArray, object, object]):
     """Environment wrapper that communicates with the GUI on each step.
 
     Args:
@@ -125,31 +127,47 @@ class RenderWrapper(gym.Wrapper):
             :py:meth:`step()` call.
     """
 
+    action_space: gym.spaces.Box  # type: ignore[override]
+    observation_space: gym.spaces.Box  # type: ignore[override]
+
     def __init__(
-        self, env: gym.Env, cancellation_token: cancellation.Token, signals: Signals
+        self,
+        env: gym.Env[object, object],
+        cancellation_token: coi.cancellation.Token,
+        signals: Signals,
     ) -> None:
         super().__init__(env)
-        self.episode_actions: list[np.ndarray] = []
+        self.action_space = _flatten_to_box(self.env.action_space)
+        self.observation_space = _flatten_to_box(self.env.observation_space)
+        self.episode_actions: list[NDArray] = []
         self.reward_lists: list[list[float]] = []
         self.signals = signals
         self.cancellation_token = cancellation_token
 
-    def reset(self, **kwargs: t.Any) -> np.ndarray:
+    def reset(
+        self, *, seed: int | None = None, options: coi.InfoDict | None = None
+    ) -> tuple[NDArray, coi.InfoDict]:
         self.cancellation_token.raise_if_cancellation_requested()
         self.reward_lists.append([])
         self.episode_actions.clear()
         self.signals.new_episode_started.emit()
-        return super().reset(**kwargs)
+        obs, info = self.env.reset(seed=seed, options=options)
+        obs = gym.spaces.flatten(self.env.observation_space, obs)
+        assert isinstance(obs, np.ndarray), obs
+        return obs, info
 
     def step(
-        self, action: np.ndarray
-    ) -> tuple[np.ndarray, float, bool, bool, dict[str, t.Any]]:
+        self, action: NDArray
+    ) -> tuple[NDArray, t.SupportsFloat, bool, bool, dict[str, t.Any]]:
         if self.cancellation_token.cancellation_requested:
             raise BenignCancelledError
         self.signals.step_started.emit()
-        obs, reward, terminated, truncated, info = super().step(action)
+        inner_action = gym.spaces.unflatten(self.env.action_space, action)
+        obs, reward, terminated, truncated, info = self.env.step(inner_action)
+        obs = gym.spaces.flatten(self.env.observation_space, obs)
+        assert isinstance(obs, np.ndarray), obs
         episode_rewards = self.reward_lists[-1]
-        episode_rewards.append(reward)
+        episode_rewards.append(float(reward))
         self.episode_actions.append(np.array(action))
         # Send signals.
         xlist = np.arange(len(episode_rewards))
@@ -160,18 +178,9 @@ class RenderWrapper(gym.Wrapper):
         return obs, reward, terminated, truncated, info
 
     def _render_env(self) -> None:
-        render_modes = []
-        if "render.modes" in self.metadata:
-            print(
-                "WARNING: render.modes is deprecated. Please use render_modes instead."
-            )
-            render_modes = self.metadata["render.modes"]
-        elif "render_modes" in self.metadata:
-            render_modes = self.metadata["render_modes"]
-
-        if "matplotlib_figures" not in render_modes:
+        if self.render_mode != "matplotlib_figures":
             return
-        figures = self.render("matplotlib_figures")
+        figures = t.cast(MatplotlibFigures, self.render())
         # `draw()` refreshes the figures immediately on this thread. Do
         # not use `draw_idle()`: it postpones drawing until the next
         # time the (main thread) event loop runs. This leads to a race
@@ -180,3 +189,10 @@ class RenderWrapper(gym.Wrapper):
         for _, figure in iter_matplotlib_figures(figures):
             QThread.yieldCurrentThread()
             figure.canvas.draw()
+
+
+def _flatten_to_box(space: gym.spaces.Space) -> gym.spaces.Box:
+    flat = gym.spaces.flatten_space(space)
+    if not isinstance(flat, gym.spaces.Box):
+        raise TypeError(f"cannot flatten into Box: {space}")
+    return flat
