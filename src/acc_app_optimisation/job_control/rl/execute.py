@@ -105,13 +105,14 @@ class ExecJobBuilder(JobBuilder):
         if not self.policy_name:
             raise CannotBuildJob("no algorithm selected")
         env = self._env if self._env is not None else self.make_env()
-        if self.time_limit:
-            env = gym.wrappers.TimeLimit(env, max_episode_steps=self.time_limit)
         if self.policy_provider:
             policy = self.policy_provider.load_policy(self.policy_name)
         else:
-            assert isinstance(env, coi.CustomPolicyProvider)
-            policy = env.load_policy(self.policy_name)
+            load_policy = env.get_wrapper_attr("load_policy")
+            assert callable(load_policy)
+            policy = load_policy(self.policy_name)
+        if self.time_limit:
+            env = gym.wrappers.TimeLimit(env, max_episode_steps=self.time_limit)
         return ExecJob(
             token_source=self._token_source,
             env=env,
