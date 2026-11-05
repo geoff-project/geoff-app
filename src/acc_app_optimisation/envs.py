@@ -151,13 +151,25 @@ def get_custom_optimizers(spec: EnvSpec) -> t.Mapping[str, Optimizer]:
     for ep in importlib.metadata.entry_points(
         group="cernml.custom_optimizers", name=spec.id
     ):
-        provider = ep.load()
-        if issubclass(provider, coi.CustomOptimizerProvider):
-            next_batch = provider.get_optimizers()
-        elif callable(provider):
-            next_batch = provider()
-        else:
-            LOG.warning("cannot retrieve optimizers from loaded entry point: %s", ep)
+        try:
+            provider = ep.load()
+            if isinstance(provider, type) and issubclass(
+                provider, coi.CustomOptimizerProvider
+            ):
+                next_batch = t.cast(
+                    type[coi.CustomOptimizerProvider], provider
+                ).get_optimizers()
+            elif callable(provider):
+                next_batch = provider()
+            else:
+                LOG.warning(
+                    "cannot retrieve optimizers from loaded entry point: %s", ep
+                )
+                continue
+        except Exception:
+            # One broken package must not block all other optimizers
+            # of this problem, nor the problem itself.
+            LOG.exception("cannot load custom optimizers from entry point: %s", ep)
             continue
         duplicate_names.update(optimizers.keys() & next_batch.keys())
         optimizers.update(next_batch)
@@ -201,19 +213,27 @@ def get_custom_policies(
     for ep in importlib.metadata.entry_points(
         group="cernml.custom_policies", name=spec.id
     ):
-        provider_class = ep.load()
-        if not callable(provider_class):
-            LOG.warning("cernml.custom_policies entry point must be callable: %s", ep)
+        try:
+            provider_class = ep.load()
+            if not callable(provider_class):
+                LOG.warning(
+                    "cernml.custom_policies entry point must be callable: %s", ep
+                )
+                continue
+            provider = provider_class()
+            if not isinstance(provider, coi.CustomPolicyProvider):
+                LOG.warning(
+                    "cernml.custom_policies entry point must be a subclass "
+                    "of CustomPolicyProvider: %s",
+                    ep,
+                )
+                continue
+            next_batch = provider.get_policy_names()
+        except Exception:
+            # One broken package must not block all other policies
+            # of this problem, nor the problem itself.
+            LOG.exception("cannot load custom policies from entry point: %s", ep)
             continue
-        provider = provider_class()
-        if not isinstance(provider, coi.CustomPolicyProvider):
-            LOG.warning(
-                "cernml.custom_policies entry point must be a subclass "
-                "of CustomPolicyProvider: %s",
-                ep,
-            )
-            continue
-        next_batch = provider.get_policy_names()
         duplicate_names.update(set(policies) & set(next_batch))
         for name in next_batch:
             policies[name] = provider

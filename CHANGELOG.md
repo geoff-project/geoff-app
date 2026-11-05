@@ -23,6 +23,11 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 - A problem whose parameter names do not match its number of parameters no
   longer crashes the plots. GeofF logs a warning and uses generic names
   instead.
+- A `cernml.custom_optimizers` entry point that refers to a function instead
+  of a class no longer crashes the application when the problem is selected.
+- A custom optimizer/policy entry point that fails to load or to return its
+  optimizers is now logged and skipped instead of crashing the application
+  when the problem is selected.
 
 ## v0.17.18
 
