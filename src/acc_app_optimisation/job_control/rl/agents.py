@@ -20,7 +20,7 @@ if t.TYPE_CHECKING:
 class GenericAgentFactory(coi.CustomPolicyProvider):
     ALGORITHMS: t.Final[Mapping[str, type[BaseAlgorithm]]] = {
         "A2C": sb3.A2C,
-        "DDPG": sb3.SAC,
+        "DDPG": sb3.DDPG,
         "PPO": sb3.PPO,
         "SAC": sb3.SAC,
         "TD3": sb3.TD3,

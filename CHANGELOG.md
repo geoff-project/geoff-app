@@ -16,6 +16,8 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 - Remove a stray `print()` call.
 - Fix an error in `sys.modules` manipulation during foreign imports.
 - Inlude Xopt in test dependencies.
+- Selecting DDPG in the RL tab loaded the trained weights with the SAC class
+  instead of the DDPG class.
 
 ## v0.17.18
 
