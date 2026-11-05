@@ -18,6 +18,8 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 - Inlude Xopt in test dependencies.
 - Selecting DDPG in the RL tab loaded the trained weights with the SAC class
   instead of the DDPG class.
+- Import `importlib.abc` explicitly in foreign imports instead of relying on
+  another module having imported it before.
 
 ## v0.17.18
 
