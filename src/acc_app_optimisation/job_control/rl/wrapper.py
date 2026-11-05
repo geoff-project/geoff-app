@@ -78,9 +78,9 @@ class Signals(QObject):
             Emitted before calling `~gym.Env.step()`.
         reward_lists_updated:
             Emitted at the end of `~gym.Env.step()`. The argument is a
-            list of the final rewards per episode. Always has at least
-            one entry. The last entry of the list keeps changing until
-            the episode has finished.
+            list with one entry per episode; each entry is the list of
+            all rewards of that episode. Always has at least one entry.
+            The last entry keeps growing until the episode has finished.
         objective_updated:
             Emitted at the end of `~gym.Env.step()`, together with
             *reward_lists_updated*. First argument is an array of shape
