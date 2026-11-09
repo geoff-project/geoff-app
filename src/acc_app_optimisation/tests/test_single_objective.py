@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import itertools
 import typing as t
 from unittest.mock import Mock
 
@@ -23,8 +24,12 @@ from cernml.optimizers import make, registry
 from PyQt5 import QtCore
 from scipy.optimize import NonlinearConstraint
 
-from acc_app_optimisation.job_control.single_objective import OptJobBuilder
+from acc_app_optimisation.job_control.single_objective import (
+    OptJobBuilder,
+    SkeletonPoints,
+)
 from acc_app_optimisation.job_control.single_objective.jobs import (
+    FunctionOptimizableJob,
     Signals,
     SingleOptimizableJob,
 )
@@ -133,3 +138,198 @@ def test_param_names_match_param_count(
     names = job.get_param_names()
     # Then:
     assert names == expected
+
+
+POINTS = (100.0, 200.0, 300.0)
+
+
+@pytest.fixture
+def function_optimizable() -> cernml.coi.FunctionOptimizable:
+    result = Mock(spec=cernml.coi.FunctionOptimizable)
+    result.unwrapped = result
+    result.metadata = {"render_modes": []}
+    result.constraints = []
+    space = gymnasium.spaces.Box(-1.0, 1.0, shape=(2,))
+    result.get_optimization_space.return_value = space
+    result.get_initial_params.side_effect = lambda _: space.sample()
+    result.compute_function_objective.side_effect = lambda _, x: float(
+        np.linalg.norm(x)
+    )
+    result.get_param_function_names.return_value = []
+    result.get_objective_function_name.return_value = ""
+    result.spec = Mock(
+        id=f"MockFuncEnv-{id(result)}-v0", spec=gymnasium.envs.registration.EnvSpec
+    )
+    return result
+
+
+def make_function_job(
+    problem: Mock,
+    events: list[tuple[t.Any, ...]],
+    token_source: cernml.coi.cancellation.TokenSource,
+) -> FunctionOptimizableJob:
+    """Build a job that logs problem calls and signals into *events*."""
+    get_x0 = problem.get_initial_params.side_effect
+    evaluate = problem.compute_function_objective.side_effect
+
+    def _get_x0(point: float) -> np.ndarray:
+        events.append(("x0", point))
+        return get_x0(point)
+
+    def _evaluate(point: float, params: np.ndarray) -> float:
+        events.append(("eval", point))
+        return evaluate(point, params)
+
+    problem.get_initial_params.side_effect = _get_x0
+    problem.compute_function_objective.side_effect = _evaluate
+    signals = Signals()
+    signals.new_optimisation_started.connect(lambda _: events.append(("started",)))
+    signals.new_skeleton_point_selected.connect(
+        lambda point: events.append(("point", point))
+    )
+    signals.step_started.connect(lambda _: events.append(("step",)))
+    optimizer = make("COBYLA")
+    t.cast(t.Any, optimizer).maxfun = 5
+    return FunctionOptimizableJob(
+        token_source=token_source,
+        signals=signals,
+        problem=problem,
+        optimizer=optimizer,
+        skeleton_points=SkeletonPoints(POINTS),
+    )
+
+
+def test_function_job_fetches_x0_lazily(function_optimizable: Mock) -> None:
+    # Given:
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    # When:
+    events_after_init = list(events)
+    job.run()
+    # Then:
+    assert events_after_init == []
+    calls = [e for e in events if e[0] in ("x0", "eval")]
+    assert [key for key, _ in itertools.groupby(calls)] == [
+        (kind, point) for point in POINTS for kind in ("x0", "eval")
+    ]
+    # Hosts that track the cycle time rely on the skeleton point being
+    # selected after the optimization start and before the first step,
+    # e.g. the LSA hooks of the CERN and GSI GUIs.
+    started = events.index(("started",))
+    first_step = events.index(("step",))
+    assert ("point", POINTS[0]) in events[started:first_step]
+
+
+def test_function_job_resets_only_reached_points(function_optimizable: Mock) -> None:
+    # Given:
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    evaluate = function_optimizable.compute_function_objective.side_effect
+
+    def _evaluate_and_stop(point: float, params: np.ndarray) -> float:
+        if point == POINTS[1] and not token_source.token.cancellation_requested:
+            function_optimizable.compute_function_objective.side_effect = evaluate
+            token_source.cancel()
+        return evaluate(point, params)
+
+    function_optimizable.compute_function_objective.side_effect = _evaluate_and_stop
+    job.run()
+    assert ("x0", POINTS[2]) not in events
+    events.clear()
+    # When:
+    job.reset()
+    # Then:
+    assert [e for e in events if e[0] == "eval"] == [("eval", p) for p in POINTS[:2]]
+
+
+def test_function_job_reset_without_reached_points(function_optimizable: Mock) -> None:
+    # Given:
+    bad_x0 = np.array([[1.0, 2.0]])
+    function_optimizable.get_initial_params.side_effect = lambda _: bad_x0
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    job.run()
+    events.clear()
+    # When:
+    text = job.format_reset_point()
+    job.reset()
+    # Then:
+    assert "nothing to reset" in text
+    assert [e for e in events if e[0] == "eval"] == []
+
+
+def test_function_job_rejects_changing_shape(function_optimizable: Mock) -> None:
+    # Given:
+    small = gymnasium.spaces.Box(-1.0, 1.0, shape=(2,))
+    large = gymnasium.spaces.Box(-1.0, 1.0, shape=(3,))
+    spaces = {POINTS[0]: small, POINTS[1]: large, POINTS[2]: small}
+    function_optimizable.get_optimization_space.side_effect = spaces.__getitem__
+
+    def _get_x0(point: float) -> np.ndarray:
+        return spaces[point].sample()
+
+    function_optimizable.get_initial_params.side_effect = _get_x0
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    job._signals.optimisation_failed.connect(  # pylint: disable=protected-access
+        lambda exc: events.append(("failed", str(exc)))
+    )
+    # When:
+    job.run()
+    # Then:
+    assert ("eval", POINTS[1]) not in events
+    [(_, message)] = [e for e in events if e[0] == "failed"]
+    assert "t=200 ms" in message
+    assert "same shape" in message
+    # A reset must not write to the rejected point either.
+    events.clear()
+    job.reset()
+    assert [e for e in events if e[0] == "eval"] == [("eval", POINTS[0])]
+
+
+def test_function_job_rejects_changing_x0_shape(function_optimizable: Mock) -> None:
+    # Given:
+    get_x0 = function_optimizable.get_initial_params.side_effect
+
+    def _get_x0(point: float) -> np.ndarray:
+        # The optimization space keeps its shape, only x0 changes.
+        return np.zeros(3) if point == POINTS[1] else get_x0(point)
+
+    function_optimizable.get_initial_params.side_effect = _get_x0
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    job._signals.optimisation_failed.connect(  # pylint: disable=protected-access
+        lambda exc: events.append(("failed", str(exc)))
+    )
+    # When:
+    job.run()
+    # Then:
+    assert ("eval", POINTS[1]) not in events
+    [(_, message)] = [e for e in events if e[0] == "failed"]
+    assert "x0 at t=200 ms" in message
+    events.clear()
+    job.reset()
+    assert [e for e in events if e[0] == "eval"] == [("eval", POINTS[0])]
+
+
+def test_function_job_rejects_shape_at_first_point(function_optimizable: Mock) -> None:
+    # Given:
+    function_optimizable.get_initial_params.side_effect = lambda _: np.zeros(3)
+    events: list[tuple[t.Any, ...]] = []
+    token_source = cernml.coi.cancellation.TokenSource()
+    job = make_function_job(function_optimizable, events, token_source)
+    # When:
+    job.run()
+    run_events = list(events)
+    events.clear()
+    text = job.format_reset_point()
+    job.reset()
+    # Then:
+    assert not [e for e in run_events if e[0] == "eval"]
+    assert "nothing to reset" in text
+    assert not [e for e in events if e[0] == "eval"]

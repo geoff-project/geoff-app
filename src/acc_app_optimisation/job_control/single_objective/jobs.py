@@ -425,15 +425,9 @@ class FunctionOptimizableJob(OptJob):
             optimizer=optimizer,
         )
         self.skeleton_points = skeleton_points
-        self.all_x_0 = []
-        for point in self.skeleton_points:
-            self._signals.new_skeleton_point_selected.emit(point)
-            unvalidated_x0 = problem.get_initial_params(point)
-            try:
-                self.all_x_0.append(validate_x0(unvalidated_x0))
-            except BadInitialPoint:
-                LOG.warning("t=%g ms, x0=%r", point, unvalidated_x0)
-                raise
+        # Filled by `run_optimization()`, one entry per skeleton point
+        # that has been reached. `reset()` relies on this.
+        self.all_x_0: list[np.ndarray] = []
         self._current_point: float | None = None
 
     def reset(self) -> None:
@@ -446,7 +440,9 @@ class FunctionOptimizableJob(OptJob):
             on_exception=self._signals.optimisation_failed.emit,
         ):
             LOG.info("start reset of %s using %s", self.problem_id, self.optimizer_id)
-            # TODO: Only reset up to and including the current point.
+            # `all_x_0` only has entries for the skeleton points that
+            # the optimization reached, including the one where it was
+            # interrupted. Points after that must not be reset.
             token = self._token_source.token
             for point, x_0 in zip(self.skeleton_points, self.all_x_0, strict=False):
                 if token.cancellation_requested:
@@ -458,7 +454,46 @@ class FunctionOptimizableJob(OptJob):
                 self._current_point = point
                 self._env_callback(x_0)
 
+    def _fetch_x0(self, point: float) -> np.ndarray:
+        """Read and validate x₀ at *point* and append it to `all_x_0`."""
+        self._signals.new_skeleton_point_selected.emit(point)
+        unvalidated_x0 = self.problem.get_initial_params(point)
+        try:
+            x_0 = validate_x0(unvalidated_x0)
+        except BadInitialPoint:
+            LOG.warning("t=%g ms, x0=%r", point, unvalidated_x0)
+            raise
+        self.all_x_0.append(x_0)
+        return x_0
+
+    def _check_shapes(
+        self, point: float, op_space: gym.spaces.Box, x_0: np.ndarray
+    ) -> None:
+        """Raise ValueError unless the shapes match the first point.
+
+        This runs before anything is optimized at *point*, so a problem
+        that breaks the rule stops with a clear error instead of an
+        unrelated one in the middle of the run.
+        """
+        expected = self.all_x_0[0].shape
+        if op_space.shape != expected:
+            raise ValueError(
+                f"{self.problem_id}: optimization space at t={point:g} ms has "
+                f"shape {op_space.shape}, but x0 at the first skeleton point "
+                f"has shape {expected}; COI requires the same shape at all "
+                f"skeleton points"
+            )
+        if x_0.shape != expected:
+            raise ValueError(
+                f"{self.problem_id}: x0 at t={point:g} ms has shape "
+                f"{x_0.shape}, but the optimization space has shape {expected}"
+            )
+
     def format_reset_point(self) -> str:
+        if not self.all_x_0:
+            # The run failed before x₀ of the first skeleton point was
+            # read, so `reset()` has nothing to write back.
+            return "No skeleton point was reached, there is nothing to reset."
         param_names = self.get_param_names()
         hline = 40 * "-"
 
@@ -485,10 +520,14 @@ class FunctionOptimizableJob(OptJob):
         LOG.info(
             "start optimization of %s using %s", self.problem_id, self.optimizer_id
         )
-        # TODO: Right now, we create one plot for all optimizations.
-        # This is fundamentally incompatible with our promise to allow
-        # different numbers of parameters for each skeleton point. We
-        # will have to change this eventually.
+        # COI requires that x₀ of a skeleton point is only fetched
+        # right before that point is optimized ("Sequencing
+        # Optimizations"). The first one is needed before the loop,
+        # because `get_param_names()` counts its parameters.
+        self._fetch_x0(self.skeleton_points[0])
+        # One plot shows the optimizations of all skeleton points. This
+        # works because COI requires the same shape of the optimization
+        # space at all skeleton points, which the loop below checks.
         self._signals.new_optimisation_started.emit(
             PreOptimizationMetadata(
                 problem_id=self.problem_id,
@@ -498,14 +537,24 @@ class FunctionOptimizableJob(OptJob):
                 max_function_evaluations=_guess_maxfevs(self.optimizer),
             )
         )
-        for point, x_0 in zip(self.skeleton_points, self.all_x_0, strict=False):
+        for index, point in enumerate(self.skeleton_points):
             if self._token_source.token.cancellation_requested:
                 raise BenignCancelledError
             LOG.info("next skeleton point: %g", point)
+            if index == len(self.all_x_0):
+                self._fetch_x0(point)
+            x_0 = self.all_x_0[index]
             LOG.info("x0 = %s", x_0)
             self._signals.new_skeleton_point_selected.emit(point)
             self._current_point = point
             op_space = self.get_optimization_space()
+            try:
+                self._check_shapes(point, op_space, x_0)
+            except ValueError:
+                # Nothing has been written at this point, so `reset()`
+                # must not write to it either.
+                self.all_x_0.pop()
+                raise
             solve = self.optimizer.make_solve_func(
                 (op_space.low, op_space.high),
                 self.wrapped_constraints,

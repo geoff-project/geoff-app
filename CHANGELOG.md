@@ -28,6 +28,12 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 - A custom optimizer/policy entry point that fails to load or to return its
   optimizers is now logged and skipped instead of crashing the application
   when the problem is selected.
+- Function optimization now fetches the initial parameters of each skeleton
+  point right before optimizing it, instead of all of them before the run.
+- Resetting a function optimization no longer writes to skeleton points that
+  the optimization never reached.
+- Function optimization stops with a clear error before optimizing a skeleton
+  point whose optimization space has a different shape than at the first one.
 
 ## v0.17.18
 
