@@ -20,6 +20,9 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
   instead of the DDPG class.
 - Import `importlib.abc` explicitly in foreign imports instead of relying on
   another module having imported it before.
+- A problem whose parameter names do not match its number of parameters no
+  longer crashes the plots. GeofF logs a warning and uses generic names
+  instead.
 
 ## v0.17.18
 

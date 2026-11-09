@@ -24,6 +24,10 @@ from PyQt5 import QtCore
 from scipy.optimize import NonlinearConstraint
 
 from acc_app_optimisation.job_control.single_objective import OptJobBuilder
+from acc_app_optimisation.job_control.single_objective.jobs import (
+    Signals,
+    SingleOptimizableJob,
+)
 
 
 def make_mock_constraint(shape: tuple[int, ...]) -> NonlinearConstraint:
@@ -100,3 +104,32 @@ def test_runner(
     optimizable.get_initial_params.assert_called_once_with()
     steps = optimizable.compute_single_objective.call_count
     assert steps >= 5
+
+
+@pytest.mark.parametrize(
+    ("param_names", "expected"),
+    [
+        ([], ("Actor 1", "Actor 2", "Actor 3")),
+        (["a", "b", "c"], ("a", "b", "c")),
+        (["a", "b"], ("Actor 1", "Actor 2", "Actor 3")),
+        (["a", "b", "c", "d"], ("Actor 1", "Actor 2", "Actor 3")),
+    ],
+)
+def test_param_names_match_param_count(
+    optimizable: cernml.coi.SingleOptimizable,
+    *,
+    param_names: list[str],
+    expected: tuple[str, ...],
+) -> None:
+    # Given:
+    optimizable.param_names = param_names
+    job = SingleOptimizableJob(
+        token_source=cernml.coi.cancellation.TokenSource(),
+        signals=Signals(),
+        problem=optimizable,
+        optimizer=make("COBYLA"),
+    )
+    # When:
+    names = job.get_param_names()
+    # Then:
+    assert names == expected

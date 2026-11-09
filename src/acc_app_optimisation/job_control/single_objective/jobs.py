@@ -384,8 +384,9 @@ class SingleOptimizableJob(OptJob):
         tuple returned by this function will always have as many
         elements as the first result of` `get_initial_params()``.
         """
-        indices = range(1, 1 + len(self.x_i))
-        return tuple(self.problem.param_names) or tuple(f"Actor {i}" for i in indices)
+        return _param_names_or_defaults(
+            self.problem_id, self.problem.param_names, len(self.x_i)
+        )
 
     def get_constraint_names(self) -> tuple[str, ...]:
         """Read the problem's constraint names or supply defaults.
@@ -520,9 +521,10 @@ class FunctionOptimizableJob(OptJob):
         have as many elements as the first result of`
         `get_initial_params()``.
         """
-        indices = range(1, 1 + len(self.all_x_0[0]))
-        return tuple(self.problem.get_param_function_names()) or tuple(
-            f"Actor {i}" for i in indices
+        return _param_names_or_defaults(
+            self.problem_id,
+            self.problem.get_param_function_names(),
+            len(self.all_x_0[0]),
         )
 
     def get_constraint_names(self) -> tuple[str, ...]:
@@ -581,6 +583,23 @@ def all_into_flat_array(values: Iterable[float | np.ndarray]) -> np.ndarray:
     """Dump arrays, scalars, etc. into a flat NumPy array."""
     flat_arrays = [np.ravel(np.asanyarray(value)) for value in values]
     return np.concatenate(flat_arrays) if flat_arrays else np.array([])
+
+
+def _param_names_or_defaults(
+    problem_id: str, names: Iterable[str], count: int
+) -> tuple[str, ...]:
+    """Return *names* if there are *count* of them, generic names otherwise."""
+    result = tuple(names)
+    if len(result) == count:
+        return result
+    if result:
+        LOG.warning(
+            "%s: got %d parameter names for %d parameters, using generic names",
+            problem_id,
+            len(result),
+            count,
+        )
+    return tuple(f"Actor {i}" for i in range(1, 1 + count))
 
 
 def _get_any_obj_repr(obj: t.Any) -> str:
