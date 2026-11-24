@@ -107,7 +107,18 @@ class Signals(QtCore.QObject):
             defines any constraints. Contains the bounds and current
             values of all constraints in a similar format to
             *actors_updated*, but with a `BoundedArray` wrapping around
-            the Y coordinates.
+            the Y coordinates. There is one column per constraint
+            *value*, so a constraint whose function returns an array
+            contributes one column per element.
+        constraint_names_updated:
+            Emitted at most once per job, during the first step, if
+            evaluating the constraints revealed a number of values that
+            the names in *new_optimisation_started* could not account
+            for. This happens for a `~scipy.optimize.NonlinearConstraint`
+            with scalar bounds whose function returns an array. Carries
+            the corrected names, one per column of
+            *constraints_updated*, and arrives before the first
+            *constraints_updated*.
         objective_updated:
             Emitted at the end of an optimization step, together with
             *actors_updated*. Contains the history of the objective
@@ -129,6 +140,7 @@ class Signals(QtCore.QObject):
     objective_updated = QtCore.pyqtSignal(np.ndarray, np.ndarray)
     actors_updated = QtCore.pyqtSignal(np.ndarray, np.ndarray)
     constraints_updated = QtCore.pyqtSignal(np.ndarray, BoundedArray)
+    constraint_names_updated = QtCore.pyqtSignal(tuple)
     optimisation_finished = QtCore.pyqtSignal(bool)
     optimisation_failed = QtCore.pyqtSignal(traceback.TracebackException)
 
@@ -158,6 +170,15 @@ class OptJob(Job):
             constraints.CachedNonlinearConstraint.from_any_constraint(c)
             for c in problem.constraints
         ]
+        # Number of values that each constraint contributes. Guessed
+        # from the bounds here, measured in the first step.
+        guesses = [
+            _guess_constraint_size(self.problem_id, i, c)
+            for i, c in enumerate(problem.constraints, 1)
+        ]
+        self._constraint_sizes = [size for size, _ in guesses]
+        self._constraint_sizes_known = all(known for _, known in guesses)
+        self._constraint_sizes_measured = False
         self._signals = signals
         self.objectives_log: list[float] = []
         self.actions_log: list[np.ndarray] = []
@@ -201,7 +222,44 @@ class OptJob(Job):
         raise NotImplementedError
 
     def get_constraint_names(self) -> tuple[str, ...]:
-        raise NotImplementedError
+        """Read the problem's constraint names or supply defaults.
+
+        The tuple returned by this function has one name per constraint
+        *value*, i.e. per column of *constraints_updated*. A problem
+        may give either one name per constraint (a constraint with
+        several values then gets one name per element, e.g. ``name[0]``,
+        ``name[1]``) or one name per value. Any other number of names
+        is replaced with generic names and a warning.
+
+        Before the first step, the number of values of a nonlinear
+        constraint with scalar bounds is only a guess (one). See
+        `Signals.constraint_names_updated`.
+        """
+        names = tuple(getattr(self.problem, "constraint_names", ()))
+        sizes = self._constraint_sizes
+        if len(names) == sum(sizes):
+            return names
+        if len(names) != len(sizes):
+            # Before the first step, a mismatch may only mean that the
+            # guessed sizes are wrong. Warn only once they are reliable.
+            sizes_reliable = (
+                self._constraint_sizes_known or self._constraint_sizes_measured
+            )
+            if names and sizes_reliable:
+                LOG.warning(
+                    "%s: got %d constraint names for %d constraints with %d "
+                    "values, using generic names",
+                    self.problem_id,
+                    len(names),
+                    len(sizes),
+                    sum(sizes),
+                )
+            names = tuple(f"Constraint {i}" for i in range(1, 1 + len(sizes)))
+        return tuple(
+            name if size == 1 else f"{name}[{j}]"
+            for name, size in zip(names, sizes, strict=True)
+            for j in range(size)
+        )
 
     def get_objective_name(self) -> str:
         raise NotImplementedError
@@ -244,11 +302,14 @@ class OptJob(Job):
         loss = self.compute_loss(action.copy())
         assert np.ndim(loss) == 0, "non-scalar loss"
         if self.wrapped_constraints:
-            constraints_values = all_into_flat_array(
-                constraint.fun(action) for constraint in self.wrapped_constraints
-            )
+            values_per_constraint = [
+                np.ravel(np.asanyarray(constraint.fun(action)))
+                for constraint in self.wrapped_constraints
+            ]
             for constraint in self.wrapped_constraints:
                 constraint.clear_cache()
+            self._check_constraint_sizes([len(v) for v in values_per_constraint])
+            constraints_values = all_into_flat_array(values_per_constraint)
         # Log inputs and outputs. Only adjust the logs after all user
         # functions have been called. Otherwise, we risk unequal lengths
         # between the log arrays.
@@ -270,15 +331,63 @@ class OptJob(Job):
                 iterations,
                 BoundedArray(
                     values=np.array(self.constraints_log),
-                    lower=all_into_flat_array(c.lb for c in self.wrapped_constraints),
-                    upper=all_into_flat_array(c.ub for c in self.wrapped_constraints),
+                    lower=self._flat_constraint_bounds("lb"),
+                    upper=self._flat_constraint_bounds("ub"),
                 ),
             )
+
+    def _check_constraint_sizes(self, sizes: list[int]) -> None:
+        """Compare the number of values of each constraint with the guess.
+
+        The first call replaces the guess from the bounds with *sizes*.
+        If that changes the constraint names, it also emits
+        `~Signals.constraint_names_updated`. Later calls only check
+        that no constraint changed its number of values.
+
+        Raises:
+            ValueError: if a constraint returned a different number of
+                values than it has bounds, or than in an earlier step.
+        """
+        expected = self._constraint_sizes
+        if self._constraint_sizes_measured:
+            if sizes != expected:
+                raise ValueError(
+                    f"{self.problem_id}: number of values per constraint "
+                    f"changed from {expected} to {sizes}"
+                )
+            return
+        for i, (constraint, guess, size) in enumerate(
+            zip(self.wrapped_constraints, expected, sizes, strict=False), 1
+        ):
+            bounds_size = np.broadcast(constraint.lb, constraint.ub).size
+            if size != guess and bounds_size != 1:
+                raise ValueError(
+                    f"{self.problem_id}: constraint {i} returned {size} "
+                    f"values, but has {guess} bounds"
+                )
+        if sizes == expected:
+            self._constraint_sizes_measured = True
+            return
+        names_before = self.get_constraint_names()
+        self._constraint_sizes = list(sizes)
+        self._constraint_sizes_measured = True
+        names_after = self.get_constraint_names()
+        if names_after != names_before:
+            self._signals.constraint_names_updated.emit(names_after)
+
+    def _flat_constraint_bounds(self, which: t.Literal["lb", "ub"]) -> np.ndarray:
+        """One bound per constraint value, scalar bounds broadcast."""
+        return all_into_flat_array(
+            np.broadcast_to(np.ravel(getattr(constraint, which)), (size,))
+            for constraint, size in zip(
+                self.wrapped_constraints, self._constraint_sizes, strict=True
+            )
+        )
 
     def _render_env(self) -> None:
         if "matplotlib_figures" not in Metadata(self.problem).render_modes:
             return
-        figures = self.problem.render(mode="matplotlib_figures")
+        figures = self.problem.render()
         # `draw()` refreshes the figures immediately on this thread. Do
         # not use `draw_idle()`: it postpones drawing until the next
         # time the (main thread) event loop runs. This leads to a race
@@ -386,18 +495,6 @@ class SingleOptimizableJob(OptJob):
         """
         return _param_names_or_defaults(
             self.problem_id, self.problem.param_names, len(self.x_i)
-        )
-
-    def get_constraint_names(self) -> tuple[str, ...]:
-        """Read the problem's constraint names or supply defaults.
-
-        Whereas ``problem.constraint_names`` may be an empty sequence,
-        the tuple returned by this function will always have as many
-        elements as ``problem.constraints``.
-        """
-        indices = range(1, 1 + len(self.problem.constraints))
-        return tuple(self.problem.constraint_names) or tuple(
-            f"Constraint {i}" for i in indices
         )
 
     def get_objective_name(self) -> str:
@@ -576,18 +673,6 @@ class FunctionOptimizableJob(OptJob):
             len(self.all_x_0[0]),
         )
 
-    def get_constraint_names(self) -> tuple[str, ...]:
-        """Read the problem's constraint names or supply defaults.
-
-        Whereas ``problem.constraint_names`` may be an empty sequence,
-        the tuple returned by this function will always have as many
-        elements as ``problem.constraints``.
-        """
-        indices = range(1, 1 + len(self.problem.constraints))
-        return tuple(getattr(self.problem, "constraint_names", ())) or tuple(
-            f"Constraint {i}" for i in indices
-        )
-
     def get_objective_name(self) -> str:
         return str(self.problem.get_objective_function_name()) or "Objective function"
 
@@ -649,6 +734,34 @@ def _param_names_or_defaults(
             count,
         )
     return tuple(f"Actor {i}" for i in range(1, 1 + count))
+
+
+def _guess_constraint_size(
+    problem_id: str, index: int, constraint: constraints.Constraint
+) -> tuple[int, bool]:
+    """Guess how many values *constraint* returns, before calling it.
+
+    Returns:
+        The guess and whether it is certain. It is certain for a
+        `~scipy.optimize.LinearConstraint` (rows of *A*) and for array
+        bounds. A nonlinear constraint with scalar bounds may still
+        return an array; then the guess is one and not certain.
+
+    Raises:
+        ValueError: if the lower and upper bounds have different
+            lengths.
+    """
+    if isinstance(constraint, constraints.LinearConstraint):
+        shape = getattr(constraint.A, "shape", np.shape(constraint.A))
+        return (shape[0] if len(shape) == 2 else 1), True
+    try:
+        size = np.broadcast(constraint.lb, constraint.ub).size
+    except ValueError:
+        raise ValueError(
+            f"{problem_id}: constraint {index} has {np.size(constraint.lb)} "
+            f"lower, but {np.size(constraint.ub)} upper bounds"
+        ) from None
+    return size, size != 1
 
 
 def _get_any_obj_repr(obj: t.Any) -> str:

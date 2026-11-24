@@ -368,6 +368,15 @@ class PlotManager:
         self._actor_names = actor_names
         self._constraint_names = constraint_names
 
+    def set_constraint_names(self, constraint_names: tuple[str, ...]) -> None:
+        """Replace the constraint names given to `reset_default_plots()`.
+
+        The constraint curves are rebuilt with the new names on the
+        next call to `set_constraints_curve_data()`.
+        """
+        self._constraints_plot.clear()
+        self._constraint_names = constraint_names
+
     def _objective_curve(self) -> pyqtgraph.PlotDataItem:
         """The single curve inside `self._objective_plot`."""
         curves = self._objective_plot.getPlotItem().items

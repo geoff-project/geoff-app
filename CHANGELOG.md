@@ -34,6 +34,11 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
   the optimization never reached.
 - Function optimization stops with a clear error before optimizing a skeleton
   point whose optimization space has a different shape than at the first one.
+- A constraint with more than one value (a `LinearConstraint` with several
+  rows, or a `NonlinearConstraint` whose function returns an array) no longer
+  crashes the plots. Names and bounds now come one per constraint value.
+  `constraint_names` may give one name per constraint or one per value; GEOFF
+  logs a warning and uses generic names for any other length.
 
 ## v0.17.18
 

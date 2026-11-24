@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import itertools
+import logging
 import typing as t
 from unittest.mock import Mock
 
@@ -21,9 +22,10 @@ import gymnasium.envs.registration
 import numpy as np
 import pytest
 from cernml.optimizers import make, registry
-from PyQt5 import QtCore
-from scipy.optimize import NonlinearConstraint
+from PyQt5 import QtCore, QtWidgets
+from scipy.optimize import LinearConstraint, NonlinearConstraint
 
+from acc_app_optimisation.gui.plot_manager import PlotManager
 from acc_app_optimisation.job_control.single_objective import (
     OptJobBuilder,
     SkeletonPoints,
@@ -33,6 +35,10 @@ from acc_app_optimisation.job_control.single_objective.jobs import (
     Signals,
     SingleOptimizableJob,
 )
+from acc_app_optimisation.utils.bounded import BoundedArray
+
+if t.TYPE_CHECKING:
+    from pytestqt.qtbot import QtBot
 
 
 def make_mock_constraint(shape: tuple[int, ...]) -> NonlinearConstraint:
@@ -333,3 +339,176 @@ def test_function_job_rejects_shape_at_first_point(function_optimizable: Mock) -
     assert not [e for e in run_events if e[0] == "eval"]
     assert "nothing to reset" in text
     assert not [e for e in events if e[0] == "eval"]
+
+
+def make_constraint_job(
+    optimizable: Mock, constraints: list[t.Any], names: list[str]
+) -> tuple[SingleOptimizableJob, Mock]:
+    """Build a job for *optimizable* that records its signals."""
+    optimizable.constraints = constraints
+    optimizable.constraint_names = names
+    signals = Signals()
+    recv = Mock()
+    signals.constraint_names_updated.connect(recv.constraint_names_updated)
+    signals.constraints_updated.connect(recv.constraints_updated)
+    job = SingleOptimizableJob(
+        token_source=cernml.coi.cancellation.TokenSource(),
+        signals=signals,
+        problem=optimizable,
+        optimizer=make("COBYLA"),
+    )
+    return job, recv
+
+
+LINEAR_2X3 = LinearConstraint(np.ones((2, 3)), 0.0, 1.0)
+VECTOR_FUN_SCALAR_BOUNDS = NonlinearConstraint(lambda x: x, 0.0, 1.0)
+VECTOR_FUN_ARRAY_BOUNDS = NonlinearConstraint(
+    lambda x: x, [0.0, 0.0, 0.0], [1.0, 2.0, 3.0]
+)
+SCALAR_FUN = NonlinearConstraint(lambda x: x[0], 0.0, 1.0)
+
+
+@pytest.mark.parametrize(
+    ("constraints", "names", "names_before", "names_after"),
+    [
+        pytest.param(
+            [SCALAR_FUN, SCALAR_FUN],
+            [],
+            ("Constraint 1", "Constraint 2"),
+            ("Constraint 1", "Constraint 2"),
+            id="scalars",
+        ),
+        pytest.param(
+            [LINEAR_2X3, SCALAR_FUN],
+            [],
+            ("Constraint 1[0]", "Constraint 1[1]", "Constraint 2"),
+            ("Constraint 1[0]", "Constraint 1[1]", "Constraint 2"),
+            id="linear",
+        ),
+        pytest.param(
+            [VECTOR_FUN_ARRAY_BOUNDS],
+            ["v"],
+            ("v[0]", "v[1]", "v[2]"),
+            ("v[0]", "v[1]", "v[2]"),
+            id="array-bounds",
+        ),
+        pytest.param(
+            [SCALAR_FUN, VECTOR_FUN_SCALAR_BOUNDS],
+            ["s", "v"],
+            ("s", "v"),
+            ("s", "v[0]", "v[1]", "v[2]"),
+            id="scalar-bounds",
+        ),
+        pytest.param(
+            [SCALAR_FUN, VECTOR_FUN_SCALAR_BOUNDS],
+            ["s", "v0", "v1", "v2"],
+            ("Constraint 1", "Constraint 2"),
+            ("s", "v0", "v1", "v2"),
+            id="scalar-bounds-name-per-value",
+        ),
+    ],
+)
+def test_constraint_names_per_value(
+    optimizable: Mock,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    constraints: list[t.Any],
+    names: list[str],
+    names_before: tuple[str, ...],
+    names_after: tuple[str, ...],
+) -> None:
+    # Given:
+    caplog.set_level(logging.WARNING)
+    job, recv = make_constraint_job(optimizable, constraints, names)
+    assert job.get_constraint_names() == names_before
+    # When:
+    job._env_callback(np.array([0.1, 0.2, 0.3]))
+    # Then:
+    assert job.get_constraint_names() == names_after
+    if names_after == names_before:
+        recv.constraint_names_updated.assert_not_called()
+    else:
+        recv.constraint_names_updated.assert_called_once_with(names_after)
+    [(_, bounded)] = [c.args for c in recv.constraints_updated.call_args_list]
+    assert bounded.values.shape == (1, len(names_after))
+    assert bounded.lower.shape == bounded.upper.shape == (len(names_after),)
+    # All names here are valid. Before the first step, the sizes are
+    # only guessed, so names that only fit the measured sizes must
+    # not cause a warning either.
+    assert "constraint names" not in caplog.text
+
+
+def test_constraint_bounds_broadcast_per_constraint(optimizable: Mock) -> None:
+    # Given:
+    job, recv = make_constraint_job(
+        optimizable, [VECTOR_FUN_SCALAR_BOUNDS, VECTOR_FUN_ARRAY_BOUNDS], []
+    )
+    # When:
+    job._env_callback(np.array([0.1, 0.2, 0.3]))
+    # Then:
+    [(_, bounded)] = [c.args for c in recv.constraints_updated.call_args_list]
+    assert list(bounded.lower) == 6 * [0.0]
+    assert list(bounded.upper) == [1.0, 1.0, 1.0, 1.0, 2.0, 3.0]
+
+
+def test_bad_constraint_names_fall_back_to_defaults(
+    optimizable: Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given:
+    job, _ = make_constraint_job(optimizable, [LINEAR_2X3], ["a", "b", "c"])
+    # When:
+    with caplog.at_level(logging.WARNING):
+        names = job.get_constraint_names()
+    # Then:
+    assert names == ("Constraint 1[0]", "Constraint 1[1]")
+    assert "got 3 constraint names for 1 constraints with 2 values" in caplog.text
+
+
+def test_constraint_with_wrong_number_of_values_fails(optimizable: Mock) -> None:
+    # Given:
+    bad = NonlinearConstraint(lambda x: x, [0.0, 0.0], [1.0, 1.0])
+    job, _ = make_constraint_job(optimizable, [bad], [])
+    # Then:
+    with pytest.raises(ValueError, match="constraint 1 returned 3 values"):
+        job._env_callback(np.array([0.1, 0.2, 0.3]))
+    # The check runs before logging, so the logs keep equal lengths.
+    assert [
+        len(job.objectives_log),
+        len(job.actions_log),
+        len(job.constraints_log),
+    ] == [0, 0, 0]
+
+
+def test_constraint_changing_number_of_values_fails(optimizable: Mock) -> None:
+    # Given:
+    sizes = iter([3, 2])
+    shrinking = NonlinearConstraint(lambda x: x[: next(sizes)], 0.0, 1.0)
+    job, _ = make_constraint_job(optimizable, [shrinking], [])
+    job._env_callback(np.array([0.1, 0.2, 0.3]))
+    # Then:
+    with pytest.raises(ValueError, match=r"changed from \[3\] to \[2\]"):
+        job._env_callback(np.array([0.1, 0.2, 0.3]))
+    # Only the first step was logged.
+    assert [
+        len(job.objectives_log),
+        len(job.actions_log),
+        len(job.constraints_log),
+    ] == [1, 1, 1]
+
+
+def test_plot_manager_renames_constraints(qtbot: QtBot) -> None:
+    # Given:
+    mdi = QtWidgets.QMdiArea()
+    qtbot.addWidget(mdi)
+    plot_manager = PlotManager(mdi)
+    plot_manager.reset_default_plots(
+        objective_name="", actor_names=(), constraint_names=("old",)
+    )
+    data = BoundedArray(values=np.zeros((1, 1)), lower=np.zeros(1), upper=np.ones(1))
+    plot_manager.set_constraints_curve_data(np.arange(1), data)
+    # When:
+    plot_manager.set_constraint_names(("new",))
+    plot_manager.set_constraints_curve_data(np.arange(1), data)
+    # Then:
+    items = plot_manager._constraints_plot.getPlotItem().items
+    assert [item.name() for item in items] == ["new", None, None]

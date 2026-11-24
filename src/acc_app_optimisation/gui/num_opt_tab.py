@@ -253,6 +253,9 @@ class NumOptTab(QtWidgets.QWidget):
         self._opt_job_builder.signals.actors_updated.connect(
             self._plot_manager.set_actors_curve_data
         )
+        self._opt_job_builder.signals.constraint_names_updated.connect(
+            self._plot_manager.set_constraint_names
+        )
         self._opt_job_builder.signals.constraints_updated.connect(
             self._plot_manager.set_constraints_curve_data
         )
