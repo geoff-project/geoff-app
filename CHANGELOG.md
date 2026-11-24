@@ -11,7 +11,6 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 ## Unreleased
 
 ### Bug fixes
-
 - Follow the modern Gymnasium API in calls to `Env.render()`.
 - Remove a stray `print()` call.
 - Fix an error in `sys.modules` manipulation during foreign imports.
@@ -40,10 +39,13 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
   `constraint_names` may give one name per constraint or one per value; GEOFF
   logs a warning and uses generic names for any other length.
 
+### Other changes
+- Remove deprecated `License :: Other/Proprietary License` classifier.
+
 ## v0.17.18
 
 ### Build changes
-  Update cern-leir-transfer-line-env to v0.7.0
+- Update cern-leir-transfer-line-env to v0.7.0
 
 ## v0.17.17
 
