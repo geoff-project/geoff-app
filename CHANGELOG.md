@@ -10,6 +10,10 @@ SPDX-License-Identifier: GPL-3.0-or-later OR EUPL-1.2+
 
 ## Unreleased
 
+No changes yet!
+
+## v0.18.0
+
 ### Bug fixes
 - Follow the modern Gymnasium API in calls to `Env.render()`.
 - Remove a stray `print()` call.
